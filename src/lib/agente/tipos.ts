@@ -48,7 +48,7 @@ export type ResultadoFerramenta = Record<string, unknown> & { ok: boolean };
 /** O que o agente pode fazer. A empresa, a conversa e o cliente vêm do contexto do servidor, nunca do modelo. */
 export interface Operacoes {
   listarServicos(): Promise<ResultadoFerramenta>;
-  consultarDisponibilidade(e: { servico_id: string; profissional_id?: string | null; data: string; dias?: number | null }): Promise<ResultadoFerramenta>;
+  consultarDisponibilidade(e: { servico_id: string; profissional_id?: string | null; data: string; dias?: number | null; a_partir_das?: string | null }): Promise<ResultadoFerramenta>;
   agendar(e: { servico_id: string; profissional_id?: string | null; inicio: string; nome_cliente?: string | null }): Promise<ResultadoFerramenta>;
   meusAgendamentos(): Promise<ResultadoFerramenta>;
   remarcar(e: { agendamento_id: string; novo_inicio: string; profissional_id?: string | null }): Promise<ResultadoFerramenta>;

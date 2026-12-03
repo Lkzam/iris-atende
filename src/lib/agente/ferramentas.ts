@@ -4,6 +4,7 @@ import type { Operacoes, ResultadoFerramenta } from "./tipos";
 
 const uuid = z.uuid();
 const dataLocal = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use AAAA-MM-DD");
+const horaLocal = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use HH:MM");
 const dataHoraLocal = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "use AAAA-MM-DDTHH:MM");
 
 type Ferramenta = {
@@ -49,18 +50,20 @@ export const FERRAMENTAS: Ferramenta[] = [
   ),
   ferramenta(
     "consultar_disponibilidade",
-    "Horários livres para um serviço a partir de uma data (horário local da empresa). Sem profissional_id, traz todos os profissionais que fazem o serviço. Se o dia não tiver vaga, consulte os dias seguintes.",
+    "Horários livres para um serviço a partir de uma data (horário local da empresa). Sem profissional_id, traz todos os profissionais que fazem o serviço. Se o cliente pediu um horário ou período (ex.: às 15h, à tarde), passe a_partir_das para ver os horários dali em diante. Se o dia não tiver vaga, consulte os dias seguintes.",
     {
       servico_id: texto("ID do serviço (de listar_servicos)."),
       profissional_id: opcional("ID do profissional, ou null para qualquer um."),
       data: texto("Primeiro dia, AAAA-MM-DD."),
       dias: { type: ["integer", "null"], description: "Quantos dias consultar a partir da data (1 a 7). Padrão 1." },
+      a_partir_das: opcional("Só horários a partir desta hora, HH:MM (ex.: 15:00; tarde = 12:00; noite = 18:00), ou null para o dia todo."),
     },
     z.object({
       servico_id: uuid,
       profissional_id: uuid.nullable(),
       data: dataLocal,
       dias: z.number().int().min(1).max(7).nullable(),
+      a_partir_das: horaLocal.nullable(),
     }),
     (ops, e) => ops.consultarDisponibilidade(e),
   ),

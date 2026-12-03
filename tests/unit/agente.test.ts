@@ -120,7 +120,7 @@ describe("fluxo do agente", () => {
       { stop_reason: "tool_use", content: [usa("t1", "listar_servicos", {})] },
       {
         stop_reason: "tool_use",
-        content: [usa("t2", "consultar_disponibilidade", { servico_id: SERVICO, profissional_id: null, data: "2027-01-10", dias: 1 })],
+        content: [usa("t2", "consultar_disponibilidade", { servico_id: SERVICO, profissional_id: null, data: "2027-01-10", dias: 1, a_partir_das: "14:00" })],
       },
       {
         stop_reason: "tool_use",

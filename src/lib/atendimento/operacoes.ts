@@ -38,6 +38,8 @@ interface Servico {
 }
 
 const MAX_HORARIOS_POR_DIA = 8;
+// No simulador nada é gravado, mas a resposta da ferramenta tem o mesmo formato da real.
+const SIMULACAO_ID = "00000000-0000-4000-8000-000000000000";
 
 /** Implementação real das ferramentas do agente. Tudo amarrado à empresa/cliente do contexto. */
 export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = supabaseAdmin()): Operacoes {
@@ -202,7 +204,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
       };
     },
 
-    async consultarDisponibilidade({ servico_id, profissional_id, data, dias }) {
+    async consultarDisponibilidade({ servico_id, profissional_id, data, dias, a_partir_das }) {
       const servico = await carregarServico(servico_id);
       if (!servico) return { ok: false, erro: "Serviço não encontrado. Use listar_servicos." };
       const profissionais = await profissionaisDoServico(servico, profissional_id);
@@ -223,7 +225,9 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
           data: d,
           dia_semana: DateTime.fromISO(d, { zone: ctx.fuso }).setLocale("pt-BR").toFormat("cccc"),
           profissionais: profissionais.map((p) => {
-            const lista = livres.get(p.id)?.get(d) ?? [];
+            const todos = livres.get(p.id)?.get(d) ?? [];
+            // "HH:MM" compara certo como texto; sem filtro, mostra o dia todo (limitado abaixo).
+            const lista = a_partir_das ? todos.filter((h) => formatarHorario(h, ctx.fuso) >= a_partir_das) : todos;
             return {
               id: p.id,
               nome: p.nome,
@@ -258,7 +262,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
           quando: formatarDataHora(quando, ctx.fuso),
           preco: formatarPreco(servico.tipo_preco, servico.preco_centavos),
         };
-        if (ctx.simulacao) return { ok: true, simulacao: true, agendamento: resumo, aviso: "Simulação: nada foi gravado." };
+        if (ctx.simulacao) return { ok: true, agendamento: { id: SIMULACAO_ID, ...resumo } }; // igual ao real: a IA não pode tratar como falha
 
         const chave = sha256([ctx.conversaId, servico.id, p.id, quando.toISOString()].join("|"));
         const { data, error } = await sb.rpc("criar_agendamento", {
@@ -344,7 +348,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
 
       const antes = formatarDataHora(lerPeriodo(atual.periodo as string).inicio, ctx.fuso);
       const resumo = { servico: servico.nome, profissional: p.nome, quando: formatarDataHora(quando, ctx.fuso), antes };
-      if (ctx.simulacao) return { ok: true, simulacao: true, agendamento: resumo };
+      if (ctx.simulacao) return { ok: true, agendamento: { id: atual.id, ...resumo } };
 
       const { data, error } = await sb.rpc("remarcar_agendamento", {
         p_empresa: empresa,
@@ -379,7 +383,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
         const bloqueio = bloqueioDeAlteracao("cancelar", lerPeriodo(atual.periodo as string).inicio);
         if (bloqueio) return { ok: false, erro: bloqueio };
       }
-      if (ctx.simulacao) return { ok: true, simulacao: true, aviso: "Simulação: nada foi cancelado." };
+      if (ctx.simulacao) return { ok: true, cancelado: { quando: formatarDataHora(lerPeriodo(atual.periodo as string).inicio, ctx.fuso) } };
       const { data, error } = await sb.rpc("cancelar_agendamento", {
         p_empresa: empresa,
         p_agendamento: agendamento_id,
@@ -401,7 +405,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
     },
 
     async chamarAtendente({ motivo }) {
-      if (ctx.simulacao) return { ok: true, simulacao: true };
+      if (ctx.simulacao) return { ok: true };
       await sb.from("conversas").update({ modo: "humano" }).eq("empresa_id", empresa).eq("id", ctx.conversaId);
       await avisarEmpresa(
         empresa,

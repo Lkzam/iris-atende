@@ -4,7 +4,14 @@ import { NextResponse, type NextRequest } from "next/server";
 // Renova a sessão do Supabase a cada navegação no painel e manda para o login quem não está logado.
 export async function proxy(request: NextRequest) {
   let resposta = NextResponse.next({ request });
-  const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const chave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !chave) {
+    // NEXT_PUBLIC_* entram no código na hora do build: cadastrar depois exige um novo deploy.
+    console.error("[config] NEXT_PUBLIC_SUPABASE_URL ou NEXT_PUBLIC_SUPABASE_ANON_KEY ausente no build. Cadastre e faça Redeploy.");
+    return new NextResponse("Configuração incompleta: faltam as variáveis do Supabase neste deploy.", { status: 500 });
+  }
+  const sb = createServerClient(url, chave, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (lista) => {

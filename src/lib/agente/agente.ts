@@ -1,0 +1,110 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { DEFINICOES_FERRAMENTAS, executarFerramenta } from "./ferramentas";
+import { promptDaEmpresa, promptDoMomento, REGRAS_FIXAS } from "./prompt";
+import type { ContextoConversa, MensagemHistorico, Operacoes, RespostaAgente } from "./tipos";
+
+const MAX_VOLTAS = 8; // chamadas ao modelo por resposta (cada ferramenta usada conta uma volta)
+const MAX_HISTORICO = 30; // mensagens antigas enviadas à IA (controle de custo)
+
+export const RESPOSTA_DE_SEGURANCA =
+  "Desculpe, não consegui concluir agora. Vou chamar uma pessoa da equipe para te ajudar. 🙏";
+
+/** Converte o histórico do banco em mensagens da API. Começa sempre pelo cliente. */
+export function montarMensagens(historico: MensagemHistorico[]): Anthropic.Beta.BetaMessageParam[] {
+  const recentes = historico.filter((m) => m.autor !== "sistema" && m.texto.trim()).slice(-MAX_HISTORICO);
+  const inicio = recentes.findIndex((m) => m.autor === "cliente");
+  if (inicio < 0) return [];
+  const mensagens: Anthropic.Beta.BetaMessageParam[] = [];
+  for (const m of recentes.slice(inicio)) {
+    const papel = m.autor === "cliente" ? "user" : "assistant";
+    const texto = m.autor === "humano" ? `[resposta de um atendente da equipe]\n${m.texto}` : m.texto;
+    const ultima = mensagens[mensagens.length - 1];
+    if (ultima?.role === papel) {
+      ultima.content = `${ultima.content as string}\n${texto}`; // junta mensagens seguidas do mesmo lado
+    } else {
+      mensagens.push({ role: papel, content: texto });
+    }
+  }
+  if (mensagens[mensagens.length - 1]?.role !== "user") return []; // nada novo do cliente para responder
+  return mensagens;
+}
+
+export interface EntradaAgente {
+  cliente: Pick<Anthropic, "beta">;
+  modelo: string;
+  contexto: ContextoConversa;
+  historico: MensagemHistorico[];
+  operacoes: Operacoes;
+  agora?: Date;
+}
+
+/** Roda o agente com ferramentas e devolve o texto a enviar ao cliente. */
+export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente | null> {
+  const mensagens = montarMensagens(e.historico);
+  if (mensagens.length === 0) return null;
+  const primeiraResposta = !e.historico.some((m) => m.autor === "ia");
+
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [
+    { type: "text", text: REGRAS_FIXAS },
+    { type: "text", text: promptDaEmpresa(e.contexto), cache_control: { type: "ephemeral" } },
+    { type: "text", text: promptDoMomento(e.contexto, e.agora ?? new Date(), primeiraResposta) },
+  ];
+
+  const ferramentasUsadas: string[] = [];
+  let passouParaHumano = false;
+
+  for (let volta = 0; volta < MAX_VOLTAS; volta++) {
+    const resposta = await e.cliente.beta.messages.create({
+      model: e.modelo,
+      max_tokens: 16000,
+      system,
+      tools: DEFINICOES_FERRAMENTAS,
+      messages: mensagens,
+      output_config: { effort: "medium" },
+      // Se o modelo recusar por política de segurança, o próprio servidor tenta outro modelo.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    });
+
+    if (resposta.stop_reason === "refusal") {
+      await e.operacoes.chamarAtendente({ motivo: "A IA não pôde responder esta mensagem." });
+      return { texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas, passouParaHumano: true };
+    }
+
+    const chamadas = resposta.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+    const texto = resposta.content
+      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+      .map((b) => b.text)
+      .join("\n")
+      .trim();
+
+    if (resposta.stop_reason === "pause_turn") {
+      mensagens.push({ role: "assistant", content: resposta.content });
+      continue;
+    }
+
+    if (chamadas.length === 0 || resposta.stop_reason !== "tool_use") {
+      if (!texto) break;
+      return { texto, ferramentasUsadas, passouParaHumano };
+    }
+
+    mensagens.push({ role: "assistant", content: resposta.content });
+    const resultados: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+    for (const chamada of chamadas) {
+      ferramentasUsadas.push(chamada.name);
+      const resultado = await executarFerramenta(e.operacoes, chamada.name, chamada.input);
+      if (chamada.name === "chamar_atendente" && resultado.ok) passouParaHumano = true;
+      resultados.push({
+        type: "tool_result",
+        tool_use_id: chamada.id,
+        content: JSON.stringify(resultado),
+        is_error: !resultado.ok,
+      });
+    }
+    mensagens.push({ role: "user", content: resultados }); // todos os resultados numa mensagem só
+  }
+
+  // Passou do limite de voltas ou terminou sem texto: não deixa o cliente sem resposta.
+  if (!passouParaHumano) await e.operacoes.chamarAtendente({ motivo: "A IA não conseguiu concluir o atendimento." });
+  return { texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas, passouParaHumano: true };
+}

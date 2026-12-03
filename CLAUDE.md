@@ -1,0 +1,36 @@
+@AGENTS.md
+
+# Iris Atende: contexto do projeto
+
+SaaS multiempresa de atendimento por WhatsApp com IA que agenda horários (salões, clínicas odontológicas, outros).
+Responder sempre em pt-BR. Visão geral e setup no `README.md`.
+
+## Decisões já tomadas (não reabrir sem motivo)
+
+- **WhatsApp via Evolution API v2 (QR Code, gratuita)**, uma instância por empresa usando o número da própria empresa.
+  O usuário aceitou o risco de bloqueio. Meta Cloud API fica para depois, se precisar.
+- **Stack**: Next.js 16 (App Router, `proxy.ts` no lugar de middleware, `cacheComponents` desligado) + Supabase + Claude (`claude-opus-5-5`, env `ANTHROPIC_MODEL`).
+- **ZapFlow** (github.com/matheusmongarde/zapflow, MIT) foi só referência: não serve como base (uma empresa por instalação, IA não agenda).
+- **A empresa vem do canal** (segredo na URL do webhook → `canais.webhook_token_hash`), nunca do texto do cliente.
+- **Agendamento atômico no banco**: `criar_agendamento` / `remarcar_agendamento` / `cancelar_agendamento` (security definer, só service_role),
+  constraint de exclusão por profissional + `chave_idempotencia`. Nada de checar-e-inserir no código.
+- **Prompt fixo** em `src/lib/agente/prompt.ts` (`REGRAS_FIXAS`); a empresa só edita `config_ia` (campos guiados).
+- **Aviso à empresa** = passo fixo do código (`avisarEmpresa`) com status/tentativas; a varredura reenvia.
+- **Fila sem serviço extra**: webhook grava → `after()` processa; `/api/worker/varrer` (Bearer `CRON_SECRET`, a cada minuto via pg_cron) refaz o que ficou.
+- **Google**: painel é a fonte da verdade; eventos do sistema têm id `iris<uuid>`; eventos manuais só bloqueiam horário.
+- **LGPD**: aviso de atendimento automatizado na 1ª resposta; não coletar dados de saúde.
+- **Simulador** (canal `tipo = 'simulador'`): IA real, sem gravar nem enviar nada.
+
+## Regras de trabalho
+
+- Nunca colocar segredo no repositório; variáveis em `.env.local` (modelo em `.env.example`).
+- Testes obrigatórios para o que é crítico: agendamento, isolamento entre empresas (RLS), validação de token/assinatura, idempotência.
+  `npm test` usa PGlite (Postgres em memória), não precisa de Supabase.
+- Antes de terminar: `npx vitest run`, `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+- Painel: componentes de servidor + server actions. Escrita com o cliente do usuário (RLS) quando a política permite;
+  quando precisar do admin (`supabaseAdmin()`), confira antes que o registro é da empresa logada.
+
+## Não verificado ainda
+
+Nada rodou contra Supabase, Evolution ou Anthropic reais. Ao subir pela primeira vez, conferir: endpoints da Evolution
+na versão instalada, formato do webhook `messages.upsert` (inclusive `@lid`), OAuth do Google e o fluxo completo no simulador.

@@ -1,0 +1,220 @@
+import { revalidatePath } from "next/cache";
+import { env, temEnv } from "@/lib/env";
+import { exigirEmpresa } from "@/lib/supabase/servidor";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { segredoAleatorio, sha256 } from "@/lib/cripto";
+import { configEvolution } from "@/lib/atendimento/envio";
+import { criarInstancia, configurarWebhook, desconectar, estadoConexao, obterQrCode } from "@/lib/whatsapp/evolution";
+import { contaGoogleDaEmpresa } from "@/lib/google/conta";
+import { listarCalendarios } from "@/lib/google/calendario";
+import { Atualizar } from "../Atualizar";
+
+function urlWebhook(token: string) {
+  return `${env("APP_URL").replace(/\/$/, "")}/api/webhooks/evolution/${token}`;
+}
+
+async function canalWhatsApp(empresaId: string) {
+  const { data } = await supabaseAdmin()
+    .from("canais")
+    .select("id, instancia, status, numero")
+    .eq("empresa_id", empresaId)
+    .eq("tipo", "evolution")
+    .eq("ativo", true)
+    .maybeSingle();
+  return data;
+}
+
+/** Cria a instância na Evolution (ou reconfigura o webhook com um segredo novo) e pede o QR Code. */
+async function conectarWhatsApp() {
+  "use server";
+  const s = await exigirEmpresa();
+  const sb = supabaseAdmin();
+  const cfg = configEvolution();
+  const token = segredoAleatorio(32);
+  const existente = await canalWhatsApp(s.empresaId);
+  if (!existente) {
+    const instancia = `iris-${s.empresaId.slice(0, 8)}-${segredoAleatorio(4)}`;
+    const { error } = await sb.from("canais").insert({
+      empresa_id: s.empresaId,
+      tipo: "evolution",
+      instancia,
+      webhook_token_hash: sha256(token),
+      status: "aguardando_qr",
+    });
+    if (error) throw error;
+    await criarInstancia(cfg, instancia, urlWebhook(token));
+  } else {
+    // Só o hash do segredo fica guardado; para reconfigurar, gera outro.
+    await sb.from("canais").update({ webhook_token_hash: sha256(token), status: "aguardando_qr" }).eq("id", existente.id);
+    await configurarWebhook(cfg, existente.instancia, urlWebhook(token));
+  }
+  revalidatePath("/painel/conexoes");
+}
+
+async function desconectarWhatsApp() {
+  "use server";
+  const s = await exigirEmpresa();
+  const canal = await canalWhatsApp(s.empresaId);
+  if (!canal) return;
+  try {
+    await desconectar(configEvolution(), canal.instancia);
+  } catch (e) {
+    console.error("[conexoes] logout", e);
+  }
+  await supabaseAdmin().from("canais").update({ status: "desconectado" }).eq("id", canal.id);
+  revalidatePath("/painel/conexoes");
+}
+
+async function desconectarGoogle() {
+  "use server";
+  const s = await exigirEmpresa();
+  await supabaseAdmin().from("integracoes_google").delete().eq("empresa_id", s.empresaId);
+  revalidatePath("/painel/conexoes");
+}
+
+async function escolherCalendario(form: FormData) {
+  "use server";
+  const s = await exigirEmpresa();
+  const calendario = String(form.get("calendario") ?? "primary");
+  await supabaseAdmin().from("integracoes_google").update({ calendario_padrao: calendario }).eq("empresa_id", s.empresaId);
+  revalidatePath("/painel/conexoes");
+}
+
+const MENSAGENS_GOOGLE: Record<string, string> = {
+  ok: "Google Agenda conectado.",
+  erro: "Não foi possível conectar o Google Agenda. Tente de novo.",
+  sem_refresh: "O Google não liberou o acesso contínuo. Remova o app em myaccount.google.com/permissions e conecte de novo.",
+};
+
+export default async function Conexoes({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const s = await exigirEmpresa();
+  const { google: retornoGoogle } = await searchParams;
+  const evolutionPronta = temEnv("EVOLUTION_URL") && temEnv("EVOLUTION_API_KEY");
+  const googlePronto = temEnv("GOOGLE_CLIENT_ID") && temEnv("GOOGLE_CLIENT_SECRET");
+
+  // WhatsApp: estado atual e QR Code
+  const canal = await canalWhatsApp(s.empresaId);
+  let estado = canal?.status ?? "desconectado";
+  let qr: string | null = null;
+  let erroWhats: string | null = null;
+  if (canal && evolutionPronta) {
+    try {
+      estado = await estadoConexao(configEvolution(), canal.instancia);
+      if (estado !== canal.status) await supabaseAdmin().from("canais").update({ status: estado }).eq("id", canal.id);
+      if (estado !== "conectado") qr = (await obterQrCode(configEvolution(), canal.instancia)).imagem;
+    } catch (e) {
+      erroWhats = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  // Google
+  const { data: integracao } = await supabaseAdmin()
+    .from("integracoes_google")
+    .select("email, calendario_padrao")
+    .eq("empresa_id", s.empresaId)
+    .maybeSingle();
+  let calendarios: { id: string; nome: string }[] = [];
+  if (integracao) {
+    try {
+      const conta = await contaGoogleDaEmpresa(s.empresaId);
+      if (conta) calendarios = (await listarCalendarios(conta.accessToken)).map((c) => ({ id: c.id, nome: c.nome }));
+    } catch (e) {
+      console.error("[conexoes] calendarios", e);
+    }
+  }
+
+  return (
+    <>
+      <div className="cabecalho">
+        <h1>WhatsApp e Google Agenda</h1>
+      </div>
+
+      <section className="cartao">
+        <h2>WhatsApp da empresa</h2>
+        {!evolutionPronta ? (
+          <div className="aviso erro">O servidor ainda não tem a Evolution API configurada (EVOLUTION_URL e EVOLUTION_API_KEY).</div>
+        ) : estado === "conectado" ? (
+          <>
+            <p>
+              <span className="selo ok">conectado</span> {canal?.numero ? `+${canal.numero}` : ""}
+            </p>
+            <p className="sutil">
+              As mensagens que chegam nesse número passam pela IA (quando ela estiver ligada). Se você responder um cliente pelo celular, a IA
+              fica quieta nessa conversa por 12 horas.
+            </p>
+            <form action={desconectarWhatsApp}>
+              <button type="submit" className="perigo">
+                Desconectar
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            {erroWhats && <div className="aviso erro">Erro ao falar com a Evolution API: {erroWhats}</div>}
+            {qr ? (
+              <div style={{ textAlign: "center" }}>
+                <p>
+                  No celular da empresa: WhatsApp → <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong> e leia o código.
+                </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qr.startsWith("data:") ? qr : `data:image/png;base64,${qr}`} alt="QR Code do WhatsApp" width={264} height={264} />
+                <Atualizar segundos={5} />
+              </div>
+            ) : (
+              <p className="sutil">Use um número de WhatsApp (de preferência WhatsApp Business) só da empresa.</p>
+            )}
+            <form action={conectarWhatsApp}>
+              <button type="submit">{canal ? "Gerar novo QR Code" : "Conectar WhatsApp"}</button>
+            </form>
+          </>
+        )}
+      </section>
+
+      <section className="cartao">
+        <h2>Google Agenda</h2>
+        {retornoGoogle && MENSAGENS_GOOGLE[retornoGoogle] && (
+          <div className={`aviso ${retornoGoogle === "ok" ? "ok" : "erro"}`}>{MENSAGENS_GOOGLE[retornoGoogle]}</div>
+        )}
+        {!googlePronto ? (
+          <div className="aviso">O servidor ainda não tem o Google configurado (GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET). A agenda do painel funciona sem ele.</div>
+        ) : integracao ? (
+          <>
+            <p>
+              <span className="selo ok">conectado</span> {integracao.email}
+            </p>
+            <p className="sutil">
+              Os agendamentos feitos pela IA aparecem na agenda escolhida. Compromissos que você criar direto no Google também bloqueiam o
+              horário. Para mudar ou cancelar um agendamento, use o painel.
+            </p>
+            {calendarios.length > 0 && (
+              <form action={escolherCalendario} className="linha">
+                <div>
+                  <label htmlFor="calendario">Agenda padrão</label>
+                  <select id="calendario" name="calendario" defaultValue={integracao.calendario_padrao}>
+                    {calendarios.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="estreito">
+                  <button type="submit">Salvar</button>
+                </div>
+              </form>
+            )}
+            <form action={desconectarGoogle} style={{ marginTop: 12 }}>
+              <button type="submit" className="perigo">
+                Desconectar Google
+              </button>
+            </form>
+          </>
+        ) : (
+          <a className="botao" href="/api/google/conectar">
+            Conectar Google Agenda
+          </a>
+        )}
+      </section>
+    </>
+  );
+}

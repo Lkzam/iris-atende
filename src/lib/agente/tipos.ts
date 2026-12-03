@@ -1,0 +1,62 @@
+// Tipos compartilhados entre o agente (Pessoa B) e o canal/integrações (Pessoa A).
+// Mudanças aqui afetam os dois lados: combinar antes.
+
+export interface ConfigIa {
+  nomeAssistente: string;
+  tom: string;
+  boasVindas: string;
+  faq: string;
+  regras: string;
+  antecedenciaMinHoras: number;
+  janelaDias: number;
+  intervaloSlotsMin: number;
+  iaAtiva: boolean;
+}
+
+export interface ContextoConversa {
+  empresaId: string;
+  empresaNome: string;
+  nicho: "salao" | "clinica_odontologica" | "outro";
+  fuso: string;
+  endereco: string | null;
+  conversaId: string;
+  clienteId: string;
+  clienteNome: string | null;
+  clienteTelefone: string;
+  config: ConfigIa;
+  simulacao: boolean; // simulador do painel: nada é gravado de verdade
+}
+
+export interface ServicoInfo {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  duracao_min: number;
+  preco: string; // já formatado: "R$ 50,00", "a partir de R$ 80,00", "sob orçamento"
+  profissionais: { id: string; nome: string }[];
+}
+
+/** Resultado de uma ferramenta: vai como JSON para o modelo. */
+export type ResultadoFerramenta = Record<string, unknown> & { ok: boolean };
+
+/** O que o agente pode fazer. A empresa, a conversa e o cliente vêm do contexto do servidor, nunca do modelo. */
+export interface Operacoes {
+  listarServicos(): Promise<ResultadoFerramenta>;
+  consultarDisponibilidade(e: { servico_id: string; profissional_id?: string | null; data: string; dias?: number | null }): Promise<ResultadoFerramenta>;
+  agendar(e: { servico_id: string; profissional_id?: string | null; inicio: string; nome_cliente?: string | null }): Promise<ResultadoFerramenta>;
+  meusAgendamentos(): Promise<ResultadoFerramenta>;
+  remarcar(e: { agendamento_id: string; novo_inicio: string; profissional_id?: string | null }): Promise<ResultadoFerramenta>;
+  cancelar(e: { agendamento_id: string }): Promise<ResultadoFerramenta>;
+  chamarAtendente(e: { motivo: string }): Promise<ResultadoFerramenta>;
+}
+
+export interface MensagemHistorico {
+  autor: "cliente" | "ia" | "humano" | "sistema";
+  texto: string;
+}
+
+export interface RespostaAgente {
+  texto: string;
+  ferramentasUsadas: string[];
+  passouParaHumano: boolean;
+}

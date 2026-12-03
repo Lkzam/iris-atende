@@ -1,0 +1,192 @@
+import { revalidatePath } from "next/cache";
+import { agoraMs } from "@/lib/tempo";
+import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { DateTime } from "luxon";
+import { formatarHorario } from "@/lib/agenda/disponibilidade";
+import { formatarPreco, lerPeriodo } from "@/lib/atendimento/formatos";
+import { sincronizarAgendamento } from "@/lib/atendimento/sincronizacao";
+import { enviarAviso } from "@/lib/atendimento/avisos";
+
+/** O agendamento é da empresa de quem está logado? (checado pela RLS antes de usar o cliente admin) */
+async function agendamentoDaEmpresa(id: string) {
+  const s = await exigirEmpresa();
+  const sb = await supabaseUsuario();
+  const { data } = await sb.from("agendamentos").select("id, status").eq("id", id).eq("empresa_id", s.empresaId).maybeSingle();
+  return data ? { ...data, empresaId: s.empresaId } : null;
+}
+
+async function cancelar(form: FormData) {
+  "use server";
+  const a = await agendamentoDaEmpresa(String(form.get("id")));
+  if (!a) return;
+  await supabaseAdmin().rpc("cancelar_agendamento", { p_empresa: a.empresaId, p_agendamento: a.id, p_cliente: null });
+  await sincronizarAgendamento(a.id).catch((e) => console.error("[agenda] google", e));
+  revalidatePath("/painel/agenda");
+}
+
+async function marcar(form: FormData) {
+  "use server";
+  const status = String(form.get("status"));
+  if (!["concluido", "faltou"].includes(status)) return;
+  const a = await agendamentoDaEmpresa(String(form.get("id")));
+  if (!a || a.status !== "confirmado") return;
+  await supabaseAdmin().from("agendamentos").update({ status }).eq("id", a.id).eq("empresa_id", a.empresaId);
+  revalidatePath("/painel/agenda");
+}
+
+async function reenviar(form: FormData) {
+  "use server";
+  const s = await exigirEmpresa();
+  const sb = await supabaseUsuario();
+  const { data } = await sb.from("notificacoes").select("id").eq("id", String(form.get("id"))).eq("empresa_id", s.empresaId).maybeSingle();
+  if (data) await enviarAviso(data.id);
+  revalidatePath("/painel/agenda");
+}
+
+const SELO: Record<string, string> = { confirmado: "ok", cancelado: "", concluido: "ok", faltou: "alerta" };
+
+export default async function Agenda({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
+  const s = await exigirEmpresa();
+  const { dias } = await searchParams;
+  const janela = Math.min(Math.max(Number(dias) || 14, 1), 90);
+  const sb = await supabaseUsuario();
+  const inicio = new Date(agoraMs() - 86_400_000);
+  const fim = new Date(agoraMs() + janela * 86_400_000);
+  const [{ data: empresa }, { data: agendamentos }, { data: avisos }] = await Promise.all([
+    sb.from("empresas").select("fuso").eq("id", s.empresaId).single(),
+    sb
+      .from("agendamentos")
+      .select("id, periodo, status, preco_centavos, origem, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
+      .eq("empresa_id", s.empresaId)
+      .overlaps("periodo", `[${inicio.toISOString()},${fim.toISOString()})`)
+      .limit(500),
+    sb
+      .from("notificacoes")
+      .select("id, tipo, texto, erro, tentativas, criado_em")
+      .eq("empresa_id", s.empresaId)
+      .eq("status", "erro")
+      .order("criado_em", { ascending: false })
+      .limit(10),
+  ]);
+  const fuso = empresa?.fuso ?? "America/Sao_Paulo";
+  const lista = (agendamentos ?? [])
+    .map((a) => ({ ...a, ...lerPeriodo(a.periodo as string) }))
+    .sort((x, y) => x.inicio.getTime() - y.inicio.getTime());
+  const porDia = new Map<string, typeof lista>();
+  for (const a of lista) {
+    const dia = DateTime.fromJSDate(a.inicio, { zone: fuso }).toISODate()!;
+    porDia.set(dia, [...(porDia.get(dia) ?? []), a]);
+  }
+  const agora = agoraMs();
+
+  return (
+    <>
+      <div className="cabecalho">
+        <h1>Agenda</h1>
+        <p className="sutil">
+          Próximos {janela} dias.{" "}
+          {[7, 14, 30, 60].map((d) => (
+            <a key={d} href={`?dias=${d}`} style={{ marginRight: 8 }}>
+              {d} dias
+            </a>
+          ))}
+        </p>
+      </div>
+
+      {(avisos ?? []).length > 0 && (
+        <section className="cartao">
+          <h2>Avisos que não foram entregues</h2>
+          <table>
+            <tbody>
+              {avisos!.map((n) => (
+                <tr key={n.id}>
+                  <td>
+                    {n.texto}
+                    <div className="sutil">
+                      {n.erro} ({n.tentativas} tentativas)
+                    </div>
+                  </td>
+                  <td>
+                    <form action={reenviar}>
+                      <input type="hidden" name="id" value={n.id} />
+                      <button className="secundario" type="submit">
+                        Reenviar
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {porDia.size === 0 && (
+        <section className="cartao">
+          <p className="sutil">Nenhum agendamento nesse período.</p>
+        </section>
+      )}
+
+      {[...porDia.entries()].map(([dia, itens]) => (
+        <section className="cartao" key={dia}>
+          <h2 style={{ textTransform: "capitalize" }}>{DateTime.fromISO(dia, { zone: fuso }).setLocale("pt-BR").toFormat("cccc, dd/MM")}</h2>
+          <table>
+            <tbody>
+              {itens.map((a) => {
+                const cliente = a.clientes as unknown as { nome: string | null; telefone: string };
+                const servico = a.servicos as unknown as { nome: string; tipo_preco: string };
+                const prof = a.profissionais as unknown as { nome: string };
+                return (
+                  <tr key={a.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {formatarHorario(a.inicio, fuso)}–{formatarHorario(a.fim, fuso)}
+                    </td>
+                    <td>
+                      <strong>{cliente.nome ?? `+${cliente.telefone}`}</strong> <span className="sutil">+{cliente.telefone}</span>
+                      <div className="sutil">
+                        {servico.nome} · {prof.nome} · {formatarPreco(servico.tipo_preco, a.preco_centavos)}
+                        {a.google_sync === "erro" ? ` · Google: ${a.google_erro ?? "erro"}` : ""}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`selo ${SELO[a.status] ?? ""}`}>{a.status}</span>
+                    </td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {a.status === "confirmado" && a.fim.getTime() > agora && (
+                        <form action={cancelar} style={{ display: "inline" }}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <button className="perigo" type="submit">
+                            Cancelar
+                          </button>
+                        </form>
+                      )}
+                      {a.status === "confirmado" && a.inicio.getTime() <= agora && (
+                        <>
+                          <form action={marcar} style={{ display: "inline" }}>
+                            <input type="hidden" name="id" value={a.id} />
+                            <input type="hidden" name="status" value="concluido" />
+                            <button className="secundario" type="submit">
+                              Concluído
+                            </button>
+                          </form>{" "}
+                          <form action={marcar} style={{ display: "inline" }}>
+                            <input type="hidden" name="id" value={a.id} />
+                            <input type="hidden" name="status" value="faltou" />
+                            <button className="secundario" type="submit">
+                              Faltou
+                            </button>
+                          </form>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      ))}
+    </>
+  );
+}

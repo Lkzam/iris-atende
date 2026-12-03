@@ -1,0 +1,34 @@
+import "server-only";
+import { z } from "zod";
+
+// Variáveis de ambiente lidas sob demanda: o build não quebra se faltar uma que só a rota X usa.
+const esquema = {
+  NEXT_PUBLIC_SUPABASE_URL: z.url(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+  APP_URL: z.url(),
+  CHAVE_CRIPTOGRAFIA: z.string().regex(/^[0-9a-f]{64}$/i, "use 64 caracteres hex (openssl rand -hex 32)"),
+  CRON_SECRET: z.string().min(16),
+  ANTHROPIC_API_KEY: z.string().min(10),
+  ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+  EVOLUTION_URL: z.url(),
+  EVOLUTION_API_KEY: z.string().min(8),
+  GOOGLE_CLIENT_ID: z.string().min(10),
+  GOOGLE_CLIENT_SECRET: z.string().min(10),
+  DEBOUNCE_SEGUNDOS: z.coerce.number().int().min(0).max(30).default(8),
+} as const;
+
+type Esquema = typeof esquema;
+type Chave = keyof Esquema;
+
+export function env<K extends Chave>(chave: K): z.infer<Esquema[K]> {
+  const resultado = esquema[chave].safeParse(process.env[chave]);
+  if (!resultado.success) {
+    throw new Error(`Variável de ambiente ${chave} ausente ou inválida: ${resultado.error.issues[0]?.message}`);
+  }
+  return resultado.data as z.infer<Esquema[K]>;
+}
+
+export function temEnv(chave: Chave): boolean {
+  return esquema[chave].safeParse(process.env[chave]).success;
+}

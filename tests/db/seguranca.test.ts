@@ -115,3 +115,34 @@ describe("visitante sem login", () => {
     }
   });
 });
+
+describe("gasto de IA (uso_ia)", () => {
+  const inserir = (empresa: string) =>
+    db.query(
+      "insert into uso_ia (empresa_id, resposta_id, modelo, tokens_entrada, tokens_saida, custo_usd) values ($1, gen_random_uuid(), 'claude-haiku-5-5', 100, 50, 0.01)",
+      [empresa],
+    );
+
+  it("servidor grava; cada empresa só vê o próprio gasto", async () => {
+    await inserir(a.empresa);
+    await inserir(b.empresa);
+    const { rows } = await comoUsuario(db, a.usuario, () => db.query<{ empresa_id: string }>("select empresa_id from uso_ia"));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.empresa_id === a.empresa)).toBe(true);
+  });
+
+  it("painel não grava nem apaga gasto", async () => {
+    await comoUsuario(db, a.usuario, () => falha(inserir(a.empresa)));
+    await comoUsuario(db, a.usuario, () => falha(db.query("delete from uso_ia")));
+  });
+
+  it("resumo de todas as empresas é só do servidor", async () => {
+    await comoUsuario(db, a.usuario, () =>
+      falha(db.query("select * from uso_ia_por_empresa(now() - interval '1 day', now() + interval '1 day')")),
+    );
+    const { rows } = await db.query<{ empresa_id: string; respostas: number }>(
+      "select * from uso_ia_por_empresa(now() - interval '1 day', now() + interval '1 day')",
+    );
+    expect(rows.find((r) => r.empresa_id === a.empresa)?.respostas).toBeGreaterThan(0);
+  });
+});

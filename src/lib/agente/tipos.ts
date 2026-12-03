@@ -1,3 +1,4 @@
+import type { UsoChamada } from "./custos";
 // Tipos compartilhados entre o agente (Pessoa B) e o canal/integrações (Pessoa A).
 // Mudanças aqui afetam os dois lados: combinar antes.
 
@@ -64,4 +65,6 @@ export interface RespostaAgente {
   texto: string;
   ferramentasUsadas: string[];
   passouParaHumano: boolean;
+  /** Tokens gastos em cada chamada ao modelo desta resposta (para o controle de custo por empresa). */
+  uso: UsoChamada[];
 }

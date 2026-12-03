@@ -10,11 +10,15 @@ const esquema = {
   CHAVE_CRIPTOGRAFIA: z.string().regex(/^[0-9a-f]{64}$/i, "use 64 caracteres hex (openssl rand -hex 32)"),
   CRON_SECRET: z.string().min(16),
   ANTHROPIC_API_KEY: z.string().min(10),
-  ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+  ANTHROPIC_MODEL: z.string().default("claude-haiku-5-5"),
   EVOLUTION_URL: z.url(),
   EVOLUTION_API_KEY: z.string().min(8),
   GOOGLE_CLIENT_ID: z.string().min(10),
   GOOGLE_CLIENT_SECRET: z.string().min(10),
+  // E-mails (separados por vírgula) que podem abrir /admin, a página de gasto de IA de todas as empresas.
+  ADMIN_EMAILS: z.string().default(""),
+  // Cotação usada só para mostrar o gasto em reais (estimativa).
+  COTACAO_DOLAR: z.coerce.number().positive().default(5.5),
   DEBOUNCE_SEGUNDOS: z.coerce.number().int().min(0).max(30).default(8),
 } as const;
 

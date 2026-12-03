@@ -93,6 +93,26 @@ describe("montarMensagens", () => {
   });
 });
 
+describe("uso de tokens", () => {
+  it("devolve o uso de cada chamada ao modelo", async () => {
+    const { ops } = operacoesFalsas();
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce({
+        model: "claude-haiku-5-5",
+        stop_reason: "tool_use",
+        content: [usa("t1", "listar_servicos", {})],
+        usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 900 },
+      })
+      .mockResolvedValueOnce({ stop_reason: "end_turn", content: [fala("Temos corte!")], usage: { input_tokens: 50, output_tokens: 10 } });
+    const r = await responderCliente({ cliente: { beta: { messages: { create } } } as never, modelo: "m", contexto, historico, operacoes: ops });
+    expect(r?.uso).toEqual([
+      { modelo: "claude-haiku-5-5", entrada: 100, saida: 20, cacheEscrita: 0, cacheLeitura: 900 },
+      { modelo: "m", entrada: 50, saida: 10, cacheEscrita: 0, cacheLeitura: 0 },
+    ]);
+  });
+});
+
 describe("fluxo do agente", () => {
   it("fluxo completo: lista, consulta, agenda e responde", async () => {
     const { ops, chamadas } = operacoesFalsas();
@@ -160,7 +180,7 @@ describe("fluxo do agente", () => {
     const { ops, chamadas } = operacoesFalsas();
     const { cliente } = modeloFalso([{ stop_reason: "refusal", content: [] }]);
     const r = await responderCliente({ cliente, modelo: "m", contexto, historico, operacoes: ops });
-    expect(r).toEqual({ texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas: [], passouParaHumano: true });
+    expect(r).toEqual({ texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas: [], passouParaHumano: true, uso: [expect.objectContaining({ modelo: "m" })] });
     expect(chamadas.map((c) => c.nome)).toEqual(["chamar_atendente"]);
   });
 

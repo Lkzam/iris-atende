@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { DEFINICOES_FERRAMENTAS, executarFerramenta } from "./ferramentas";
+import { lerUso, type UsoChamada } from "./custos";
 import { promptDaEmpresa, promptDoMomento, REGRAS_FIXAS } from "./prompt";
 import type { ContextoConversa, MensagemHistorico, Operacoes, RespostaAgente } from "./tipos";
 
@@ -52,6 +53,7 @@ export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente
 
   const ferramentasUsadas: string[] = [];
   let passouParaHumano = false;
+  const uso: UsoChamada[] = [];
 
   for (let volta = 0; volta < MAX_VOLTAS; volta++) {
     const resposta = await e.cliente.beta.messages.create({
@@ -65,10 +67,11 @@ export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
     });
+    uso.push(lerUso(resposta.model ?? e.modelo, resposta.usage));
 
     if (resposta.stop_reason === "refusal") {
       await e.operacoes.chamarAtendente({ motivo: "A IA não pôde responder esta mensagem." });
-      return { texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas, passouParaHumano: true };
+      return { texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas, passouParaHumano: true, uso };
     }
 
     const chamadas = resposta.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
@@ -85,7 +88,7 @@ export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente
 
     if (chamadas.length === 0 || resposta.stop_reason !== "tool_use") {
       if (!texto) break;
-      return { texto, ferramentasUsadas, passouParaHumano };
+      return { texto, ferramentasUsadas, passouParaHumano, uso };
     }
 
     mensagens.push({ role: "assistant", content: resposta.content });
@@ -106,5 +109,5 @@ export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente
 
   // Passou do limite de voltas ou terminou sem texto: não deixa o cliente sem resposta.
   if (!passouParaHumano) await e.operacoes.chamarAtendente({ motivo: "A IA não conseguiu concluir o atendimento." });
-  return { texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas, passouParaHumano: true };
+  return { texto: RESPOSTA_DE_SEGURANCA, ferramentasUsadas, passouParaHumano: true, uso };
 }

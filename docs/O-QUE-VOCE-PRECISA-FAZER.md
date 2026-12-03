@@ -1,12 +1,13 @@
 # O que você precisa fazer (manual)
 
-Tudo que dava para fazer sem você já está pronto e testado (71 testes). Estes passos precisam de contas, cartão ou do seu celular.
+Tudo que dava para fazer sem você já está pronto e testado (79 testes). Estes passos precisam de contas, cartão ou do seu celular.
 Siga na ordem. Nenhuma chave vai para o GitHub: elas ficam só na Vercel (e no seu `.env.local`, se for rodar no PC).
 
 ## 1. Supabase (banco + login) — grátis para começar
 1. Crie a conta em supabase.com → **New project** (região São Paulo). Guarde a senha do banco no seu gerenciador de senhas.
 2. **SQL Editor** → rode, um por vez e nesta ordem, o conteúdo dos arquivos de `supabase/migrations/`:
-   `..._esquema.sql`, `..._rls.sql`, `..._funcoes.sql`, `..._seguranca_e_fluxo.sql`.
+   `..._esquema.sql`, `..._rls.sql`, `..._funcoes.sql`, `..._seguranca_e_fluxo.sql`, `..._uso_ia.sql`.
+   (Se você já rodou os 4 primeiros, rode só o `..._uso_ia.sql`.)
 3. **Project Settings → API**: copie *Project URL*, *anon key* e *service_role key*.
 4. **Authentication → URL Configuration**: em *Site URL* coloque o endereço do app (passo 4).
 
@@ -75,4 +76,11 @@ não pedir dados sensíveis, chamar uma pessoa quando necessário).
 ## Custos estimados para começar
 - Supabase, Vercel: grátis no início.
 - VM da Evolution: grátis (Oracle Free) a ~R$ 30/mês.
-- Claude: cobra por uso (cada resposta da IA). Comece com um limite mensal baixo no console da Anthropic e acompanhe o gasto real nos primeiros dias; se ficar caro, dá para trocar o modelo na variável `ANTHROPIC_MODEL`.
+- Claude: cobra por uso. O padrão é o **Haiku 5.5** (`ANTHROPIC_MODEL=claude-haiku-5-5`), estimado em ~R$ 0,08 por atendimento.
+  Se a qualidade não bastar no **Testar a IA**, troque para `claude-sonnet-5-5` (~10x mais caro). Defina um limite mensal no console.
+
+## Quanto cada empresa gasta de IA (para cobrar sem prejuízo)
+1. Na Vercel, coloque seu e-mail de login em `ADMIN_EMAILS` (e, se quiser, a cotação em `COTACAO_DOLAR`).
+2. Abra `SEU-APP/admin`: gasto do mês por empresa em R$, conversas, custo por conversa e uso no simulador.
+   Outros usuários recebem "página não encontrada".
+3. O valor é uma estimativa pelos tokens; a fatura oficial fica em console.anthropic.com. Compare nos primeiros dias.

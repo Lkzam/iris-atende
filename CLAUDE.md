@@ -9,7 +9,7 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 
 - **WhatsApp via Evolution API v2 (QR Code, gratuita)**, uma instância por empresa usando o número da própria empresa.
   O usuário aceitou o risco de bloqueio. Meta Cloud API fica para depois, se precisar.
-- **Stack**: Next.js 16 (App Router, `proxy.ts` no lugar de middleware, `cacheComponents` desligado) + Supabase + Claude (`claude-opus-5-5`, env `ANTHROPIC_MODEL`).
+- **Stack**: Next.js 16 (App Router, `proxy.ts` no lugar de middleware, `cacheComponents` desligado) + Supabase + Claude (padrão `claude-haiku-5-5` por custo, env `ANTHROPIC_MODEL`; Sonnet/Opus se faltar qualidade).
 - **ZapFlow** (github.com/matheusmongarde/zapflow, MIT) foi só referência: não serve como base (uma empresa por instalação, IA não agenda).
 - **A empresa vem do canal** (segredo na URL do webhook → `canais.webhook_token_hash`), nunca do texto do cliente.
 - **Agendamento atômico no banco**: `criar_agendamento` / `remarcar_agendamento` / `cancelar_agendamento` (security definer, só service_role),
@@ -23,6 +23,8 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 - **Fluxo editável pela empresa** (`config_ia`: pedir_nome, ia_pode_remarcar, ia_pode_cancelar, antecedencia_alteracao_horas):
   aplicado no código (`src/lib/atendimento/regras.ts`) e descrito no prompt.
 - **Anti-abuso**: máx. 30 respostas da IA por conversa/hora (`LIMITE_RESPOSTAS_POR_HORA` no worker).
+- **Custo de IA por empresa**: cada resposta grava tokens e custo estimado em `uso_ia` (preços em `src/lib/agente/custos.ts`,
+  atualizar ao trocar de modelo). Página `/admin` (só e-mails em `ADMIN_EMAILS`) mostra o gasto do mês por empresa.
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho

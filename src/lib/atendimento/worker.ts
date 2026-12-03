@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { responderCliente } from "@/lib/agente/agente";
 import { AVISO_AUTOMACAO } from "@/lib/agente/prompt";
+import { custoUsd, somarPorModelo } from "@/lib/agente/custos";
 import type { ContextoConversa, MensagemHistorico } from "@/lib/agente/tipos";
 import { enviarPeloCanal, type Canal } from "./envio";
 import { operacoesDaConversa } from "./operacoes";
@@ -156,6 +157,26 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         historico,
         operacoes: operacoesDaConversa(contexto, sb),
       });
+
+      if (resposta?.uso.length) {
+        // Controle de custo por empresa. Falhar aqui não pode impedir a resposta ao cliente.
+        const respostaId = crypto.randomUUID();
+        const { error } = await sb.from("uso_ia").insert(
+          somarPorModelo(resposta.uso).map((u) => ({
+            empresa_id: conversa.empresa_id,
+            conversa_id: conversaId,
+            resposta_id: respostaId,
+            simulacao,
+            modelo: u.modelo,
+            tokens_entrada: u.entrada,
+            tokens_saida: u.saida,
+            tokens_cache_escrita: u.cacheEscrita,
+            tokens_cache_leitura: u.cacheLeitura,
+            custo_usd: custoUsd(u),
+          })),
+        );
+        if (error) console.error("[uso_ia]", error.message);
+      }
 
       if (resposta) {
         const aviso = !conversa.aviso_automacao_enviado && !simulacao;

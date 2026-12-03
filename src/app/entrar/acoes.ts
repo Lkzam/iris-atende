@@ -33,7 +33,13 @@ export async function criarConta(_: EstadoForm, form: FormData): Promise<EstadoF
     options: { emailRedirectTo: `${env("APP_URL")}/painel` },
   });
   if (error) return { erro: error.message };
-  if (!data.session) return { mensagem: "Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre." };
+  // Sem sessão: ou precisa confirmar o e-mail, ou o e-mail já tinha conta (o Supabase não diz qual, por segurança).
+  if (!data.session) {
+    return {
+      mensagem:
+        "Se este e-mail é novo, confirme pelo link que enviamos e depois entre. Se você já tem conta com ele, é só clicar em Entrar.",
+    };
+  }
   redirect("/cadastro/empresa");
 }
 

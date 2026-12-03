@@ -7,6 +7,7 @@ import { AVISO_AUTOMACAO } from "@/lib/agente/prompt";
 import type { ContextoConversa, MensagemHistorico } from "@/lib/agente/tipos";
 import { enviarPeloCanal, type Canal } from "./envio";
 import { operacoesDaConversa } from "./operacoes";
+import { avisarEmpresa } from "./avisos";
 
 let anthropic: Anthropic | null = null;
 function clienteAnthropic() {
@@ -15,6 +16,8 @@ function clienteAnthropic() {
 }
 
 const DESISTIR_APOS_MS = 10 * 60_000; // mensagem pendente há mais que isso vira erro (não responde fora de hora)
+/** Anti-abuso/custo: respostas da IA por conversa na última hora. Passou disso, a conversa vai para a equipe. */
+export const LIMITE_RESPOSTAS_POR_HORA = 30;
 
 export type ResultadoProcessamento =
   | "respondido"
@@ -87,6 +90,28 @@ export async function processarConversa(
         return "pausado";
       }
 
+      if (!simulacao) {
+        const { count } = await sb
+          .from("mensagens")
+          .select("id", { count: "exact", head: true })
+          .eq("conversa_id", conversaId)
+          .eq("autor", "ia")
+          .gte("criado_em", new Date(Date.now() - 3_600_000).toISOString());
+        if ((count ?? 0) >= LIMITE_RESPOSTAS_POR_HORA) {
+          await marcar("ignorada");
+          await sb.from("conversas").update({ modo: "humano" }).eq("id", conversaId);
+          await avisarEmpresa(
+            conversa.empresa_id,
+            "atendente_solicitado",
+            `⚠️ *Conversa com muitas mensagens*
++${(conversa.clientes as unknown as { telefone: string }).telefone}
+A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta conversa. Veja no painel.`,
+            null,
+          ).catch((e) => console.error("[aviso]", e));
+          return "pausado";
+        }
+      }
+
       const { data: anteriores } = await sb
         .from("mensagens")
         .select("autor, texto, direcao, status")
@@ -117,6 +142,10 @@ export async function processarConversa(
           janelaDias: Number(cfg.janela_dias ?? 30),
           intervaloSlotsMin: Number(cfg.intervalo_slots_min ?? 30),
           iaAtiva: Boolean(cfg.ia_ativa),
+          iaPodeRemarcar: cfg.ia_pode_remarcar !== false,
+          iaPodeCancelar: cfg.ia_pode_cancelar !== false,
+          antecedenciaAlteracaoHoras: Number(cfg.antecedencia_alteracao_horas ?? 0),
+          pedirNome: cfg.pedir_nome !== false,
         },
       };
 
@@ -154,7 +183,10 @@ export async function processarConversa(
             .from("mensagens")
             .update({ status: "erro", erro: String((erro as Error).message).slice(0, 500) })
             .eq("id", saida!.id);
-          throw erro;
+          // Não relança: a varredura chamaria a IA de novo (custo) e o canal provavelmente continua fora.
+          // Fica como erro no painel para a equipe responder.
+          await marcar("erro", "A resposta da IA não pôde ser enviada (WhatsApp desconectado?).");
+          return "sem_resposta";
         }
         resultado = "respondido";
       }

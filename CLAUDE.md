@@ -20,6 +20,10 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 - **Google**: painel é a fonte da verdade; eventos do sistema têm id `iris<uuid>`; eventos manuais só bloqueiam horário.
 - **LGPD**: aviso de atendimento automatizado na 1ª resposta; não coletar dados de saúde.
 - **Simulador** (canal `tipo = 'simulador'`): IA real, sem gravar nem enviar nada.
+- **Fluxo editável pela empresa** (`config_ia`: pedir_nome, ia_pode_remarcar, ia_pode_cancelar, antecedencia_alteracao_horas):
+  aplicado no código (`src/lib/atendimento/regras.ts`) e descrito no prompt.
+- **Anti-abuso**: máx. 30 respostas da IA por conversa/hora (`LIMITE_RESPOSTAS_POR_HORA` no worker).
+- Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho
 

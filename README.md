@@ -38,7 +38,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Auth, RLS) · Claude (`@anthropic
 ```bash
 npm install
 cp .env.example .env.local   # preencha
-npm test                     # 29 testes (banco em memória, não precisa de Supabase)
+npm test                     # 71 testes (banco em memória, não precisa de Supabase)
 npm run dev
 ```
 
@@ -48,7 +48,7 @@ npm run dev
 
 1. Crie um projeto em supabase.com.
 2. Rode as migrações **em ordem** (SQL Editor ou `supabase db push`):
-   `supabase/migrations/20261203000001_esquema.sql`, `..._rls.sql`, `..._funcoes.sql`.
+   `supabase/migrations/20261203000001_esquema.sql`, `..._rls.sql`, `..._funcoes.sql`, `..._seguranca_e_fluxo.sql`.
 3. Authentication → URL Configuration: coloque a URL do app em *Site URL*.
 4. Copie URL, anon key e service_role key para as variáveis de ambiente.
 

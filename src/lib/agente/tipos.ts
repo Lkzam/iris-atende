@@ -11,6 +11,11 @@ export interface ConfigIa {
   janelaDias: number;
   intervaloSlotsMin: number;
   iaAtiva: boolean;
+  // Fluxo (editável no painel e aplicado no código)
+  iaPodeRemarcar: boolean;
+  iaPodeCancelar: boolean;
+  antecedenciaAlteracaoHoras: number; // remarcar/cancelar pela IA só até X horas antes
+  pedirNome: boolean;
 }
 
 export interface ContextoConversa {

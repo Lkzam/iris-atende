@@ -12,14 +12,19 @@ const esquema = z.object({
   antecedencia_min_horas: z.coerce.number().int().min(0).max(168),
   janela_dias: z.coerce.number().int().min(1).max(180),
   intervalo_slots_min: z.coerce.number().refine((n) => [10, 15, 20, 30, 60].includes(n)),
+  antecedencia_alteracao_horas: z.coerce.number().int().min(0).max(168),
 });
+
+const OPCOES_FLUXO = ["pedir_nome", "ia_pode_remarcar", "ia_pode_cancelar"] as const;
 
 async function salvar(form: FormData) {
   "use server";
   const s = await exigirEmpresa();
   const d = esquema.parse(Object.fromEntries(form));
+  const fluxo = Object.fromEntries(OPCOES_FLUXO.map((k) => [k, form.get(k) === "on"]));
   const sb = await supabaseUsuario();
-  await sb.from("config_ia").update(d).eq("empresa_id", s.empresaId);
+  const { error } = await sb.from("config_ia").update({ ...d, ...fluxo }).eq("empresa_id", s.empresaId);
+  if (error) throw error;
   revalidatePath("/painel/ia");
 }
 
@@ -93,6 +98,36 @@ export default async function ConfigIa() {
             </select>
           </div>
         </div>
+        <h2 style={{ marginTop: 18 }}>Fluxo do atendimento</h2>
+        <p className="sutil">
+          Como a conversa anda: o cliente pergunta → a IA mostra serviços e preços → consulta horários livres → confirma o resumo com o
+          cliente → agenda → você recebe o aviso no WhatsApp. Estas opções são aplicadas pelo sistema, não só pela IA.
+        </p>
+        <label style={{ fontWeight: 400 }}>
+          <input type="checkbox" name="pedir_nome" defaultChecked={c.pedir_nome} /> Pedir o nome do cliente antes de agendar
+        </label>
+        <label style={{ fontWeight: 400 }}>
+          <input type="checkbox" name="ia_pode_remarcar" defaultChecked={c.ia_pode_remarcar} /> A IA pode remarcar (senão passa para a equipe)
+        </label>
+        <label style={{ fontWeight: 400 }}>
+          <input type="checkbox" name="ia_pode_cancelar" defaultChecked={c.ia_pode_cancelar} /> A IA pode cancelar (senão passa para a equipe)
+        </label>
+        <div className="linha">
+          <div className="estreito">
+            <label htmlFor="antecedencia_alteracao_horas">Remarcar/cancelar pela IA até (horas antes)</label>
+            <input
+              id="antecedencia_alteracao_horas"
+              name="antecedencia_alteracao_horas"
+              type="number"
+              min={0}
+              max={168}
+              defaultValue={c.antecedencia_alteracao_horas}
+            />
+          </div>
+        </div>
+        <p className="sutil">0 = a qualquer momento. Com 24, quem pedir para cancelar no mesmo dia é atendido por uma pessoa.</p>
+
+        <h2 style={{ marginTop: 18 }}>Jeito de falar e informações</h2>
         <label htmlFor="tom">Tom de voz</label>
         <textarea id="tom" name="tom" defaultValue={c.tom} placeholder="Ex.: simpática, informal, usa emojis com moderação" />
         <label htmlFor="boas_vindas">Mensagem de boas-vindas</label>

@@ -1,0 +1,78 @@
+# O que você precisa fazer (manual)
+
+Tudo que dava para fazer sem você já está pronto e testado (71 testes). Estes passos precisam de contas, cartão ou do seu celular.
+Siga na ordem. Nenhuma chave vai para o GitHub: elas ficam só na Vercel (e no seu `.env.local`, se for rodar no PC).
+
+## 1. Supabase (banco + login) — grátis para começar
+1. Crie a conta em supabase.com → **New project** (região São Paulo). Guarde a senha do banco no seu gerenciador de senhas.
+2. **SQL Editor** → rode, um por vez e nesta ordem, o conteúdo dos arquivos de `supabase/migrations/`:
+   `..._esquema.sql`, `..._rls.sql`, `..._funcoes.sql`, `..._seguranca_e_fluxo.sql`.
+3. **Project Settings → API**: copie *Project URL*, *anon key* e *service_role key*.
+4. **Authentication → URL Configuration**: em *Site URL* coloque o endereço do app (passo 4).
+
+## 2. Chave do Claude (Anthropic) — paga por uso
+1. console.anthropic.com → crie a conta, cadastre o cartão e um **limite de gasto mensal** (Billing → Limits).
+2. **API Keys → Create key**. Essa é a `ANTHROPIC_API_KEY`.
+
+## 3. Evolution API (WhatsApp grátis) — precisa de uma VM
+1. Uma VM Linux com Docker (ex.: Oracle Cloud Free, Hetzner, Contabo; ~1 GB de RAM basta para começar) e um domínio/subdomínio
+   apontando para ela (ex.: `evolution.seudominio.com.br`) com HTTPS.
+2. Instale a **Evolution API v2** seguindo o guia Docker oficial (doc.evolution-api.com). Defina uma
+   `AUTHENTICATION_API_KEY` forte (gere com um gerador de senhas).
+3. Anote: URL pública → `EVOLUTION_URL`; a chave → `EVOLUTION_API_KEY`.
+4. Se quiser, eu faço esse passo com você por SSH quando tiver a VM.
+
+## 4. Vercel (hospedagem) — grátis para começar
+1. vercel.com → entre com o GitHub → **Add New Project** → importe `Lkzam/iris-atende`.
+2. Em **Environment Variables** cadastre todas do `.env.example`. Para gerar os segredos, rode no PowerShell:
+   ```powershell
+   -join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
+   ```
+   Use uma saída para `CHAVE_CRIPTOGRAFIA` e outra para `CRON_SECRET`.
+3. `APP_URL` = o endereço que a Vercel der (ex.: `https://iris-atende.vercel.app`). Depois do primeiro deploy, confira e faça *Redeploy*.
+
+## 5. Varredura a cada minuto (obrigatório)
+No SQL Editor do Supabase, rode o bloco `cron.schedule` do README trocando `SEU-APP` e `SEU_CRON_SECRET`.
+Sem isso, mensagens que falharem não são respondidas depois e avisos que falharem não são reenviados.
+
+## 6. Google Agenda (opcional, pode deixar para depois)
+Passo a passo no README, seção "Google Agenda". Sem ele, a agenda funciona pelo painel normalmente.
+
+## 7. Primeiro teste de ponta a ponta (≈ 15 min)
+1. Abra o app → **Criar conta** → confirme o e-mail → cadastre a empresa (nicho salão).
+2. **Testar a IA**: mande "oi", "quanto é o corte?", "tem horário amanhã à tarde?", "pode marcar às 15h, sou a Maria".
+   Confira se ela confirma antes de agendar. (No simulador nada é gravado.)
+3. **WhatsApp e Google** → *Conectar WhatsApp* → leia o QR com um celular de teste.
+4. **Dados da empresa**: coloque o SEU número pessoal em "WhatsApp que recebe os avisos".
+5. **Comportamento da IA** → *Ligar IA*.
+6. De outro celular, mande mensagem para o número conectado e marque um horário.
+   Esperado: resposta em ~10–30 s, agendamento em **Agenda**, aviso no seu número.
+7. Responda o cliente pelo celular da empresa: a IA deve parar naquela conversa (aparece "IA pausada").
+8. Me mande o que deu diferente (print ou texto). Os pontos que mais podem precisar de ajuste são o formato do webhook da
+   Evolution (varia entre versões) e o QR Code.
+
+## Como editar o fluxo do atendimento (no painel)
+
+| Quero... | Onde |
+|---|---|
+| Mudar serviços, preços, duração | **Serviços** |
+| Quem faz qual serviço, expediente, folgas e feriados | **Profissionais e horários** |
+| Antecedência mínima, até quantos dias abre a agenda, horários de 15 em 15/30 em 30 | **Comportamento da IA** |
+| Pedir ou não o nome antes de agendar | **Comportamento da IA → Fluxo do atendimento** |
+| IA pode remarcar/cancelar, ou manda para a equipe | **Comportamento da IA → Fluxo do atendimento** |
+| Remarcar/cancelar pela IA só até X horas antes | **Comportamento da IA → Fluxo do atendimento** |
+| Jeito de falar, boas-vindas, FAQ (estacionamento, pagamento...), regras da casa | **Comportamento da IA** |
+| Assumir uma conversa / devolver para a IA | **Conversas** → abrir a conversa |
+| Cancelar, marcar "concluído" ou "faltou" | **Agenda** |
+| Testar qualquer mudança antes de valer | **Testar a IA** |
+
+As opções do "Fluxo do atendimento" são aplicadas pelo sistema, não só pela IA: mesmo que o cliente insista, ela não consegue
+cancelar se a empresa desligou o cancelamento.
+
+O que **não** dá para editar (de propósito): as regras de segurança (não inventar preço, confirmar antes de agendar,
+não pedir dados sensíveis, chamar uma pessoa quando necessário).
+
+## Custos estimados para começar
+- Supabase, Vercel: grátis no início.
+- VM da Evolution: grátis (Oracle Free) a ~R$ 30/mês.
+- Claude: cobra por uso (cada resposta da IA). Comece com um limite mensal baixo no console da Anthropic e acompanhe o gasto real nos primeiros dias; se ficar caro, dá para trocar o modelo na variável `ANTHROPIC_MODEL`.

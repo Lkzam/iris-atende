@@ -20,6 +20,7 @@ import type { ContextoConversa, Operacoes, ResultadoFerramenta } from "@/lib/age
 import { formatarPreco, lerPeriodo, periodoTexto } from "./formatos";
 import { avisarEmpresa } from "./avisos";
 import { sincronizarAgendamento } from "./sincronizacao";
+import { bloqueioDeAlteracao as regraDeAlteracao, faltaNome } from "./regras";
 
 interface ProfissionalDoServico {
   id: string;
@@ -164,6 +165,8 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
     return { servico: s.data?.nome ?? "serviço", profissional: p.data?.nome ?? "profissional" };
   }
 
+  const bloqueioDeAlteracao = (acao: "remarcar" | "cancelar", inicio: Date) => regraDeAlteracao(ctx.config, acao, inicio);
+
   function nomeCliente(nome?: string | null) {
     return nome?.trim() || ctx.clienteNome || `cliente +${ctx.clienteTelefone}`;
   }
@@ -234,6 +237,9 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
     },
 
     async agendar({ servico_id, profissional_id, inicio, nome_cliente }) {
+      if (faltaNome(ctx.config, nome_cliente)) {
+        return { ok: false, erro: "Pergunte o nome do cliente e chame agendar de novo com nome_cliente." };
+      }
       const servico = await carregarServico(servico_id);
       if (!servico) return { ok: false, erro: "Serviço não encontrado." };
       const quando = localParaData(inicio, ctx.fuso);
@@ -325,6 +331,8 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
         .eq("id", agendamento_id)
         .maybeSingle();
       if (!atual || atual.status !== "confirmado") return { ok: false, erro: "Agendamento não encontrado para este cliente." };
+      const bloqueio = bloqueioDeAlteracao("remarcar", lerPeriodo(atual.periodo as string).inicio);
+      if (bloqueio) return { ok: false, erro: bloqueio };
       const quando = localParaData(novo_inicio, ctx.fuso);
       if (!quando) return { ok: false, erro: "Data/hora inválida." };
       if (!dentroDaJanela(quando)) return { ok: false, erro: `Só agendamos até ${ctx.config.janelaDias} dias à frente.` };
@@ -359,6 +367,18 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
     },
 
     async cancelar({ agendamento_id }) {
+      const { data: atual } = await sb
+        .from("agendamentos")
+        .select("periodo, status")
+        .eq("empresa_id", empresa)
+        .eq("cliente_id", ctx.clienteId)
+        .eq("id", agendamento_id)
+        .maybeSingle();
+      if (!atual) return { ok: false, erro: "Agendamento não encontrado para este cliente." };
+      if (atual.status === "confirmado") {
+        const bloqueio = bloqueioDeAlteracao("cancelar", lerPeriodo(atual.periodo as string).inicio);
+        if (bloqueio) return { ok: false, erro: bloqueio };
+      }
       if (ctx.simulacao) return { ok: true, simulacao: true, aviso: "Simulação: nada foi cancelado." };
       const { data, error } = await sb.rpc("cancelar_agendamento", {
         p_empresa: empresa,

@@ -8,6 +8,7 @@ const MENU = [
   { href: "/painel/agenda", nome: "Agenda" },
   { href: "/painel/servicos", nome: "Serviços" },
   { href: "/painel/profissionais", nome: "Profissionais e horários" },
+  { href: "/painel/fluxo", nome: "Mapa do atendimento" },
   { href: "/painel/ia", nome: "Comportamento da IA" },
   { href: "/painel/simulador", nome: "Testar a IA" },
   { href: "/painel/conexoes", nome: "WhatsApp e Google" },

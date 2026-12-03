@@ -101,7 +101,8 @@ export default async function ConfigIa() {
         <h2 style={{ marginTop: 18 }}>Fluxo do atendimento</h2>
         <p className="sutil">
           Como a conversa anda: o cliente pergunta → a IA mostra serviços e preços → consulta horários livres → confirma o resumo com o
-          cliente → agenda → você recebe o aviso no WhatsApp. Estas opções são aplicadas pelo sistema, não só pela IA.
+          cliente → agenda → você recebe o aviso no WhatsApp. Estas opções são aplicadas pelo sistema, não só pela IA.{" "}
+          <Link href="/painel/fluxo">Ver no mapa do atendimento</Link>
         </p>
         <label style={{ fontWeight: 400 }}>
           <input type="checkbox" name="pedir_nome" defaultChecked={c.pedir_nome} /> Pedir o nome do cliente antes de agendar

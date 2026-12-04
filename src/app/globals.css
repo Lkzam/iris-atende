@@ -142,6 +142,15 @@ th { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spa
 .selo.alerta { background: var(--alerta-suave); color: var(--alerta); }
 .selo.acao { background: var(--acao-suave); color: var(--acao); }
 
+.faixa-alerta {
+  display: block; padding: 10px 14px; margin-bottom: 16px; border-radius: var(--raio-p); text-decoration: none;
+  background: var(--perigo-suave); color: var(--perigo); border: 1px solid #f3c4bf; font-weight: 600;
+}
+.faixa-alerta:hover { color: var(--perigo); border-color: var(--perigo); }
+.grupo-menu .contador {
+  float: right; min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center;
+  background: var(--perigo); color: #fff; font-size: 0.78rem; font-weight: 700; line-height: 1.5;
+}
 .aviso { padding: 12px 14px; border-radius: var(--raio-p); margin-bottom: 16px; background: var(--alerta-suave); color: var(--alerta); border: 1px solid #f1dfa6; }
 .aviso.erro { background: var(--perigo-suave); color: var(--perigo); border-color: #f3c4bf; }
 .aviso.ok { background: var(--ok-suave); color: var(--ok); border-color: #bfe0c9; }
@@ -301,4 +310,9 @@ th { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spa
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+pre.json {
+  margin: 8px 0 0; padding: 12px 14px; border-radius: var(--raio-p); background: var(--rebaixo); border: 1px solid var(--linha);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.86rem; overflow-x: auto; white-space: pre;
 }

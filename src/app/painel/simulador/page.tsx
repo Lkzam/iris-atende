@@ -84,6 +84,17 @@ export default async function Simulador({ searchParams }: { searchParams: Promis
   const { data: mensagens } = canal
     ? await sb.from("mensagens").select("id, direcao, autor, texto, status, criado_em").eq("canal_id", canal.id).order("criado_em").limit(200)
     : { data: [] };
+  // Última classificação estruturada (o mesmo JSON que vai para o banco nas conversas reais).
+  const { data: ultima } = canal
+    ? await sb
+        .from("classificacoes")
+        .select("categoria, prioridade, assunto, precisa_humano, modelo, versao_prompt, conversas!inner(canal_id)")
+        .eq("empresa_id", s.empresaId)
+        .eq("conversas.canal_id", canal.id)
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
 
   return (
     <>
@@ -106,6 +117,9 @@ export default async function Simulador({ searchParams }: { searchParams: Promis
             <div key={m.id} className={`balao ${m.autor}`}>
               {m.texto}
               {m.status === "erro" && <div className="sutil">(não respondida: erro)</div>}
+              {m.status === "pendente" && m.autor === "cliente" && (
+                <div className="sutil">(aguardando: se a IA estiver fora do ar, o sistema tenta de novo sozinho)</div>
+              )}
             </div>
           ))}
         </div>
@@ -123,6 +137,28 @@ export default async function Simulador({ searchParams }: { searchParams: Promis
           </button>
         </form>
       </section>
+      {ultima && (
+        <section className="cartao">
+          <h2>Como a IA classificou a última mensagem</h2>
+          <p className="sutil">
+            Nas conversas reais isto é gravado no banco e, se for prioridade alta ou precisar de uma pessoa, vira alerta no painel.
+          </p>
+          <pre className="json">
+            {JSON.stringify(
+              {
+                categoria: ultima.categoria,
+                prioridade: ultima.prioridade,
+                assunto: ultima.assunto,
+                precisa_humano: ultima.precisa_humano,
+                modelo: ultima.modelo,
+                versao_prompt: ultima.versao_prompt,
+              },
+              null,
+              2,
+            )}
+          </pre>
+        </section>
+      )}
     </>
   );
 }

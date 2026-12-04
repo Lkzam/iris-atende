@@ -7,6 +7,7 @@ const GRUPOS = [
     titulo: "Dia a dia",
     itens: [
       { href: "/painel", nome: "Início" },
+      { href: "/painel/alertas", nome: "Alertas" },
       { href: "/painel/conversas", nome: "Conversas" },
       { href: "/painel/agenda", nome: "Agenda" },
     ],
@@ -31,7 +32,7 @@ const GRUPOS = [
 ];
 
 /** Menu lateral: marca a página atual (aria-current) para a pessoa saber onde está. */
-export function Menu() {
+export function Menu({ alertas = 0 }: { alertas?: number }) {
   const caminho = usePathname();
   const ativo = (href: string) => (href === "/painel" ? caminho === href : caminho.startsWith(href));
   return (
@@ -42,6 +43,11 @@ export function Menu() {
           {g.itens.map((m) => (
             <Link key={m.href} href={m.href} aria-current={ativo(m.href) ? "page" : undefined}>
               {m.nome}
+              {m.href === "/painel/alertas" && alertas > 0 && (
+                <span className="contador" aria-label={`${alertas} abertos`}>
+                  {alertas > 99 ? "99+" : alertas}
+                </span>
+              )}
             </Link>
           ))}
         </div>

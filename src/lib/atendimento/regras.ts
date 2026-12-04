@@ -22,3 +22,22 @@ export function bloqueioDeAlteracao(
 export function faltaNome(cfg: Pick<ConfigIa, "pedirNome">, nome: string | null | undefined): boolean {
   return cfg.pedirNome && !nome?.trim();
 }
+
+/**
+ * Com "perguntar forma de pagamento" ligado, o agendamento exige a escolha do cliente.
+ * Devolve o motivo para o agente (ou null se está tudo certo). Pix só vale se a empresa cadastrou a chave.
+ */
+export function problemaPagamento(
+  cfg: Pick<ConfigIa, "pagamentoPerguntar" | "pagamentoPixChave">,
+  forma: "pix" | "presencial" | null | undefined,
+): string | null {
+  if (!cfg.pagamentoPerguntar) return null;
+  const temPix = Boolean(cfg.pagamentoPixChave.trim());
+  if (!forma) {
+    return temPix
+      ? "Pergunte se o cliente prefere pagar por Pix agora, aqui na conversa, ou presencialmente, e chame agendar de novo com forma_pagamento."
+      : "Confirme com o cliente que o pagamento é presencial e chame agendar de novo com forma_pagamento = presencial.";
+  }
+  if (forma === "pix" && !temPix) return "Esta empresa não recebe Pix pela conversa: o pagamento é presencial. Avise o cliente.";
+  return null;
+}

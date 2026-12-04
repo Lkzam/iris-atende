@@ -8,7 +8,7 @@ export type Campo =
   | { tipo: "numero"; nome: string; rotulo: string; min: number; max: number; ajuda?: string }
   | { tipo: "opcoes"; nome: string; rotulo: string; opcoes: number[]; sufixo: string }
   | { tipo: "texto"; nome: string; rotulo: string; max: number; placeholder?: string; alto?: boolean }
-  | { tipo: "curto"; nome: string; rotulo: string; max: number };
+  | { tipo: "curto"; nome: string; rotulo: string; max: number; opcional?: boolean; placeholder?: string; ajuda?: string };
 
 export interface Passo {
   titulo: string;
@@ -65,6 +65,35 @@ export const PASSOS = {
     titulo: "Pedir o nome",
     descricao: "Antes de agendar, a IA pergunta o nome do cliente (se ainda não souber). O nome aparece na agenda e no seu aviso.",
     campos: [{ tipo: "liga", nome: "pedir_nome", rotulo: "Pedir o nome antes de agendar" }],
+  },
+  pagamento: {
+    titulo: "Forma de pagamento",
+    descricao:
+      "Opcional. Antes de agendar, a IA pergunta se o cliente quer pagar por Pix agora, pela conversa, ou presencialmente. Se escolher Pix, ela manda a sua chave.",
+    campos: [
+      { tipo: "liga", nome: "pagamento_perguntar", rotulo: "Perguntar como o cliente quer pagar" },
+      {
+        tipo: "curto",
+        nome: "pagamento_pix_chave",
+        rotulo: "Chave Pix (opcional)",
+        max: 140,
+        opcional: true,
+        placeholder: "CNPJ, e-mail, telefone ou chave aleatória",
+        ajuda: "Sem chave, a IA avisa que o pagamento é presencial.",
+      },
+      { tipo: "curto", nome: "pagamento_pix_titular", rotulo: "Nome do titular da conta", max: 100, opcional: true },
+      {
+        tipo: "texto",
+        nome: "pagamento_instrucoes",
+        rotulo: "Instruções depois do Pix",
+        max: 600,
+        placeholder: "Ex.: Envie o comprovante aqui. O horário fica garantido após a confirmação.",
+      },
+    ],
+    fixas: [
+      "A IA nunca diz que o pagamento foi recebido: quem confere o comprovante é a equipe.",
+      "Problema com cobrança ou reembolso vai para a equipe e vira alerta no painel.",
+    ],
   },
   confirmar: {
     titulo: "Confirmar o resumo",
@@ -144,7 +173,7 @@ export const PASSOS = {
     descricao: "A IA passa a conversa para uma pessoa e para de responder nela até a equipe devolver.",
     campos: [],
     fixas: [
-      "Quando o cliente pede uma pessoa, reclama ou fala de pagamento/reembolso.",
+      "Quando o cliente pede uma pessoa, reclama ou tem problema com pagamento/reembolso.",
       "Quando a IA não tem certeza ou a informação não está cadastrada.",
       "Nunca pede CPF, cartão, senha ou dados de saúde.",
     ],
@@ -181,7 +210,7 @@ export function lerCampos(passo: Passo, form: FormData): Record<string, string |
         dados[c.nome] = z.coerce.number().refine((n) => c.opcoes.includes(n)).parse(bruto);
         break;
       case "curto":
-        dados[c.nome] = z.string().trim().min(1).max(c.max).parse(bruto);
+        dados[c.nome] = c.opcional ? z.string().trim().max(c.max).parse(bruto ?? "") : z.string().trim().min(1).max(c.max).parse(bruto);
         break;
       case "texto":
         dados[c.nome] = z.string().trim().max(c.max).parse(bruto ?? "");

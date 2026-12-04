@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bloqueioDeAlteracao, faltaNome } from "@/lib/atendimento/regras";
+import { bloqueioDeAlteracao, faltaNome, problemaPagamento } from "@/lib/atendimento/regras";
 
 const agora = new Date("2027-01-10T12:00:00Z");
 const daqui = (horas: number) => new Date(agora.getTime() + horas * 3_600_000);
@@ -30,5 +30,28 @@ describe("pedir nome", () => {
     expect(faltaNome({ pedirNome: true }, "  ")).toBe(true);
     expect(faltaNome({ pedirNome: true }, "Maria")).toBe(false);
     expect(faltaNome({ pedirNome: false }, null)).toBe(false);
+  });
+});
+
+describe("forma de pagamento", () => {
+  const desligado = { pagamentoPerguntar: false, pagamentoPixChave: "" };
+  const comPix = { pagamentoPerguntar: true, pagamentoPixChave: "contato@salao.com" };
+  const semChave = { pagamentoPerguntar: true, pagamentoPixChave: "  " };
+
+  it("empresa não usa: agenda sem perguntar nada", () => {
+    expect(problemaPagamento(desligado, null)).toBeNull();
+    expect(problemaPagamento(desligado, "pix")).toBeNull();
+  });
+
+  it("com chave Pix: exige a escolha antes de agendar", () => {
+    expect(problemaPagamento(comPix, null)).toContain("Pix");
+    expect(problemaPagamento(comPix, "pix")).toBeNull();
+    expect(problemaPagamento(comPix, "presencial")).toBeNull();
+  });
+
+  it("sem chave cadastrada: só presencial, nunca Pix", () => {
+    expect(problemaPagamento(semChave, null)).toContain("presencial");
+    expect(problemaPagamento(semChave, "pix")).toContain("não recebe Pix");
+    expect(problemaPagamento(semChave, "presencial")).toBeNull();
   });
 });

@@ -1,11 +1,22 @@
 import Link from "next/link";
-import { exigirEmpresa } from "@/lib/supabase/servidor";
+import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { sair } from "@/app/entrar/acoes";
 import { Marca } from "@/app/Marca";
 import { Menu } from "./Menu";
 
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
   const sessao = await exigirEmpresa();
+  const sb = await supabaseUsuario();
+  // Alertas abertos (RLS: só da empresa logada). Alta prioridade vira faixa no topo de todas as páginas.
+  const { data: abertos } = await sb
+    .from("classificacoes")
+    .select("prioridade")
+    .eq("empresa_id", sessao.empresaId)
+    .eq("alerta", true)
+    .is("resolvido_em", null)
+    .limit(100);
+  const total = abertos?.length ?? 0;
+  const altas = (abertos ?? []).filter((a) => a.prioridade === "alta").length;
   return (
     <div className="casca">
       <nav className="lateral" aria-label="Menu do painel">
@@ -16,14 +27,21 @@ export default async function LayoutPainel({ children }: { children: React.React
         <Link href="/equipe" className="botao atalho-equipe" target="_blank">
           Tela da equipe ↗
         </Link>
-        <Menu />
+        <Menu alertas={total} />
         <form action={sair} className="sair">
           <button type="submit" className="fantasma">
             Sair
           </button>
         </form>
       </nav>
-      <main className="conteudo">{children}</main>
+      <main className="conteudo">
+        {altas > 0 && (
+          <Link href="/painel/alertas" className="faixa-alerta" role="status">
+            ⚠️ {altas === 1 ? "1 atendimento de prioridade alta" : `${altas} atendimentos de prioridade alta`} esperando a equipe. Ver alertas →
+          </Link>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

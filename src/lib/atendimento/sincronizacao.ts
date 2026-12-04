@@ -15,7 +15,7 @@ export async function sincronizarAgendamento(agendamentoId: string): Promise<voi
   const { data: ag } = await sb
     .from("agendamentos")
     .select(
-      "id, empresa_id, status, periodo, observacao, google_event_id, google_calendario, google_sync, servicos(nome), profissionais(nome, google_calendar_id), clientes(nome, telefone), empresas(nome, fuso)",
+      "id, empresa_id, status, periodo, observacao, forma_pagamento, google_event_id, google_calendario, google_sync, servicos(nome), profissionais(nome, google_calendar_id), clientes(nome, telefone), empresas(nome, fuso)",
     )
     .eq("id", agendamentoId)
     .single();
@@ -45,7 +45,7 @@ export async function sincronizarAgendamento(agendamentoId: string): Promise<voi
       await salvarEvento(conta.accessToken, calendario, {
         id: eventoId,
         titulo: `${servico.nome} - ${cliente.nome ?? cliente.telefone} (${prof.nome})`,
-        descricao: `Agendado pelo atendimento automático da ${empresa.nome}.\nCliente: ${cliente.nome ?? "-"}\nWhatsApp: +${cliente.telefone}${ag.observacao ? `\nObs.: ${ag.observacao}` : ""}`,
+        descricao: `Agendado pelo atendimento automático da ${empresa.nome}.\nCliente: ${cliente.nome ?? "-"}\nWhatsApp: +${cliente.telefone}${ag.observacao ? `\nObs.: ${ag.observacao}` : ""}${ag.forma_pagamento ? `\nPagamento: ${ag.forma_pagamento === "pix" ? "Pix pela conversa" : "presencial"}` : ""}`,
         inicio,
         fim,
         fuso: empresa.fuso,

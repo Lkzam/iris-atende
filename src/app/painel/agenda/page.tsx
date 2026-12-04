@@ -62,7 +62,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
     sb.from("empresas").select("fuso").eq("id", s.empresaId).single(),
     sb
       .from("agendamentos")
-      .select("id, periodo, status, preco_centavos, origem, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
+      .select("id, periodo, status, preco_centavos, origem, forma_pagamento, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
       .eq("empresa_id", s.empresaId)
       .overlaps("periodo", `[${inicio.toISOString()},${fim.toISOString()})`)
       .limit(500),
@@ -153,6 +153,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                       <strong>{cliente.nome ?? `+${cliente.telefone}`}</strong> <span className="sutil">+{cliente.telefone}</span>
                       <div className="sutil">
                         {servico.nome} · {prof.nome} · {formatarPreco(servico.tipo_preco, a.preco_centavos)}
+                        {a.forma_pagamento === "pix" ? " · Pix pela conversa (conferir comprovante)" : a.forma_pagamento === "presencial" ? " · paga no local" : ""}
                         {a.google_sync === "erro" ? ` · Google: ${a.google_erro ?? "erro"}` : ""}
                       </div>
                     </td>

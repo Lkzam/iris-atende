@@ -69,6 +69,12 @@ export default async function MapaDoAtendimento({ searchParams }: { searchParams
         b("servicos", "✂️", nServicos ? `${nServicos} serviço${nServicos > 1 ? "s" : ""} ativo${nServicos > 1 ? "s" : ""}` : "Nenhum serviço cadastrado", nServicos ? "ligado" : "alerta"),
         b("horarios", "🕒", `De ${c.intervalo_slots_min} em ${c.intervalo_slots_min} min · mín. ${c.antecedencia_min_horas}h antes · até ${c.janela_dias} dias`, "ligado"),
         b("nome", "🙋", c.pedir_nome ? "Pergunta o nome" : "Não pede o nome", c.pedir_nome ? "ligado" : "desligado"),
+        b(
+          "pagamento",
+          "💳",
+          !c.pagamento_perguntar ? "Não pergunta" : c.pagamento_pix_chave ? "Pix na conversa ou presencial" : "Avisa que é presencial",
+          c.pagamento_perguntar ? "ligado" : "desligado",
+        ),
         b("confirmar", "✅", "Só agenda depois do sim do cliente", "fixo"),
         b("agendado", "📅", google.data ? "Na Agenda e no Google Agenda" : "Entra na Agenda do painel", "fixo"),
       ],
@@ -93,7 +99,7 @@ export default async function MapaDoAtendimento({ searchParams }: { searchParams
         b("duvidas", "❓", linhas(c.faq) ? `${linhas(c.faq)} informaç${linhas(c.faq) > 1 ? "ões" : "ão"} cadastrada${linhas(c.faq) > 1 ? "s" : ""}` : "Nenhuma informação cadastrada", linhas(c.faq) ? "ligado" : "alerta"),
         b("tom", "🗣️", c.tom ? c.tom.slice(0, 60) : "Padrão: simpática e objetiva", "ligado"),
         b("regras", "📌", linhas(c.regras) ? `${linhas(c.regras)} regra${linhas(c.regras) > 1 ? "s" : ""}` : "Nenhuma regra extra", "ligado"),
-        b("equipe", "🧑‍💼", "Pessoa, reclamação, pagamento ou dúvida", "fixo"),
+        b("equipe", "🧑‍💼", "Pessoa, reclamação, cobrança ou dúvida", "fixo"),
       ],
     },
   ];
@@ -258,7 +264,15 @@ function CampoForm({ campo, valor }: { campo: Campo; valor: unknown }) {
       return (
         <>
           <label htmlFor={id}>{campo.rotulo}</label>
-          <input id={id} name={campo.nome} maxLength={campo.max} defaultValue={String(valor ?? "")} required />
+          <input
+            id={id}
+            name={campo.nome}
+            maxLength={campo.max}
+            defaultValue={String(valor ?? "")}
+            placeholder={campo.placeholder}
+            required={!campo.opcional}
+          />
+          {campo.ajuda && <p className="sutil">{campo.ajuda}</p>}
         </>
       );
     case "texto":

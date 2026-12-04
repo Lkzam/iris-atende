@@ -30,6 +30,10 @@ const contexto: ContextoConversa = {
     iaPodeCancelar: true,
     antecedenciaAlteracaoHoras: 0,
     pedirNome: true,
+    pagamentoPerguntar: false,
+    pagamentoPixChave: "",
+    pagamentoPixTitular: "",
+    pagamentoInstrucoes: "",
   },
 };
 

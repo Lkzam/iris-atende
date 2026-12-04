@@ -17,6 +17,11 @@ export interface ConfigIa {
   iaPodeCancelar: boolean;
   antecedenciaAlteracaoHoras: number; // remarcar/cancelar pela IA só até X horas antes
   pedirNome: boolean;
+  // Pagamento (opcional por empresa)
+  pagamentoPerguntar: boolean; // a IA pergunta se o cliente paga por Pix na conversa ou presencialmente
+  pagamentoPixChave: string; // vazio = não oferece Pix pela conversa
+  pagamentoPixTitular: string;
+  pagamentoInstrucoes: string;
 }
 
 export interface ContextoConversa {
@@ -31,7 +36,11 @@ export interface ContextoConversa {
   clienteTelefone: string;
   config: ConfigIa;
   simulacao: boolean; // simulador do painel: nada é gravado de verdade
+  /** Minutos desde a 1ª mensagem ainda sem resposta (IA estava fora do ar). Acima de 5, a IA pede desculpas. */
+  atrasoMinutos?: number;
 }
+
+export type FormaPagamento = "pix" | "presencial";
 
 export interface ServicoInfo {
   id: string;
@@ -49,7 +58,13 @@ export type ResultadoFerramenta = Record<string, unknown> & { ok: boolean };
 export interface Operacoes {
   listarServicos(): Promise<ResultadoFerramenta>;
   consultarDisponibilidade(e: { servico_id: string; profissional_id?: string | null; data: string; dias?: number | null; a_partir_das?: string | null }): Promise<ResultadoFerramenta>;
-  agendar(e: { servico_id: string; profissional_id?: string | null; inicio: string; nome_cliente?: string | null }): Promise<ResultadoFerramenta>;
+  agendar(e: {
+    servico_id: string;
+    profissional_id?: string | null;
+    inicio: string;
+    nome_cliente?: string | null;
+    forma_pagamento?: FormaPagamento | null;
+  }): Promise<ResultadoFerramenta>;
   meusAgendamentos(): Promise<ResultadoFerramenta>;
   remarcar(e: { agendamento_id: string; novo_inicio: string; profissional_id?: string | null }): Promise<ResultadoFerramenta>;
   cancelar(e: { agendamento_id: string }): Promise<ResultadoFerramenta>;

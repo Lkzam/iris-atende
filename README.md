@@ -1,121 +1,238 @@
 # Iris Atende
 
-Atendente de WhatsApp com IA que **agenda horários de verdade** para salões, clínicas e outros negócios com agenda.
-Multiempresa: cada empresa conecta o próprio número (QR Code), cadastra serviços, preços, profissionais e horários,
-e a IA responde os clientes, consulta a disponibilidade, marca, remarca e cancela, avisa a empresa e grava no Google Agenda.
+**Atendente de WhatsApp com IA que agenda horários de verdade** para salões, clínicas odontológicas e outros negócios com agenda.
+SaaS multiempresa: cada empresa conecta o próprio número por QR Code, cadastra serviços, profissionais e horários, e a IA
+conversa com os clientes, consulta a disponibilidade, marca, remarca e cancela, pergunta a forma de pagamento, avisa a equipe
+e grava no Google Agenda. Cada mensagem também é **classificada em JSON** (categoria, prioridade, assunto) e o que precisa de
+uma pessoa vira **alerta no painel**.
+
+> Em produção em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de ponta a ponta com WhatsApp real
+> (Evolution API) e Google Agenda.
+
+![Painel: alertas por prioridade](docs/img/alertas.png)
+
+| Testar a IA (com o JSON da classificação) | Mapa do atendimento (fluxo editável) |
+| --- | --- |
+| ![Simulador](docs/img/simulador.png) | ![Fluxo](docs/img/fluxo.png) |
+| **Agenda** | **Tela da equipe (TV/PC da recepção)** |
+| ![Agenda](docs/img/agenda.png) | ![Equipe](docs/img/equipe.png) |
+
+*Prints com dados fictícios de uma empresa de demonstração.*
+
+---
+
+## O que o projeto mostra
+
+| Área | Onde está |
+| --- | --- |
+| **APIs** | Webhook da Evolution (WhatsApp) com segredo por canal, API do Claude com *tool use*, OAuth + API do Google Agenda, varredura autenticada por cron |
+| **IA** | Agente com ferramentas que leem e gravam a agenda, prompt de segurança fixo, classificador separado com saída JSON validada |
+| **Banco de dados** | Postgres com RLS por empresa, agendamento atômico (constraint de exclusão + idempotência), grants por coluna |
+| **Tratamento de erros** | Fila sem serviço extra, retentativa com espera crescente quando a IA cai, nenhuma mensagem se perde |
+| **Avaliação** | 50 mensagens rotuladas à mão, métricas (acurácia, F1, matriz de confusão, alertas perdidos), comparação entre rodadas |
+| **Regras de negócio** | Antecedência, prazo para remarcar/cancelar, pedir nome, forma de pagamento/Pix, limites anti-abuso, LGPD |
 
 ## Como funciona
 
-```
-Cliente (WhatsApp) ──► Evolution API (VM) ──► /api/webhooks/evolution/<segredo-do-canal>
-                                                 │ grava a mensagem (deduplicada) e responde 200
-                                                 ▼
-                                    after(): espera o cliente parar de digitar
-                                                 ▼
-                         worker: trava a conversa ► Claude com ferramentas ► envia a resposta
-                                                 │
-                ferramentas ► Postgres (agendamento atômico, sem sobreposição) ► Google Agenda ► aviso à empresa
-                                                 ▲
-             /api/worker/varrer (a cada minuto): refaz o que falhou (mensagem sem resposta, aviso, Google)
+```mermaid
+flowchart LR
+  C[Cliente no WhatsApp] --> E[Evolution API]
+  E -->|webhook com segredo do canal| W["/api/webhooks/evolution/[token]"]
+  W -->|grava a mensagem como pendente e responde 200| DB[(Postgres / Supabase)]
+  W -->|"after()"| K[Worker]
+  CR[pg_cron a cada minuto] --> V["/api/worker/varrer"] --> K
+  K -->|em paralelo| A[Claude: agente com ferramentas]
+  K -->|em paralelo| CL[Claude: classificador JSON]
+  A -->|consultar / agendar / remarcar / cancelar| DB
+  CL -->|categoria, prioridade, assunto| DB
+  DB --> P[Painel: alertas, agenda, conversas]
+  A --> G[Google Agenda]
+  K -->|resposta| E
+  K -->|aviso de novo horário| EQ[WhatsApp da empresa]
 ```
 
-Decisões importantes:
+```mermaid
+sequenceDiagram
+  participant Cli as Cliente
+  participant Wh as Webhook
+  participant Db as Banco
+  participant Wk as Worker
+  participant IA as Claude
+  Cli->>Wh: "quero marcar corte sexta"
+  Wh->>Db: grava (status pendente, deduplicada)
+  Wh-->>Cli: 200 OK (rápido)
+  Wh->>Wk: after(): espera o cliente parar de digitar
+  Wk->>Db: trava a conversa (reivindicar_conversa)
+  par resposta
+    Wk->>IA: histórico + ferramentas
+    IA->>Db: consultar_disponibilidade / agendar (função atômica)
+  and classificação
+    Wk->>IA: classificar a mensagem (tool_choice forçado)
+  end
+  Wk->>Db: classificação + custo em uso_ia
+  Wk->>Cli: resposta pelo WhatsApp
+```
 
-- **A empresa é identificada pelo canal** (segredo na URL do webhook, só o hash fica no banco), nunca por algo que o cliente escreve.
-- **Dois agendamentos nunca se sobrepõem**: `exclude using gist` no Postgres + chave de idempotência. A IA não consegue marcar duas vezes nem em cima de outro.
-- **Prompt de segurança fixo** (`src/lib/agente/prompt.ts`). A empresa só edita campos guiados (tom, boas-vindas, FAQ, regras).
-- **Aviso à empresa é passo fixo do código**, com status e reenvio, não depende da IA lembrar.
-- **Painel é a fonte da verdade.** Eventos criados à mão no Google bloqueiam horário; mudanças feitas no Google em eventos do sistema não voltam para o painel.
-- **LGPD**: a primeira resposta avisa que o atendimento é automatizado; a IA não pede dados de saúde nem documentos.
-- **Atendente humano**: se alguém responde pelo celular, a IA fica quieta na conversa por 12 h. No painel dá para assumir/devolver.
+## Perguntas que o projeto responde
+
+### Como a IA classifica um atendimento?
+
+Toda mensagem nova passa por um **classificador separado do agente que responde** (`src/lib/agente/classificador.ts`).
+Ele é obrigado a chamar uma ferramenta com schema *strict* (`tool_choice` forçado), então a saída é sempre um JSON neste formato:
+
+```json
+{
+  "categoria": "financeiro",
+  "prioridade": "alta",
+  "assunto": "Cobrança em dobro no cartão",
+  "precisa_humano": true
+}
+```
+
+- O JSON é validado de novo com **zod** antes de ir para o banco. O banco também tem `check` nas categorias e prioridades:
+  nada fora do formato é gravado.
+- Fica na tabela `classificacoes`, com o modelo e a **versão do prompt** usados (para comparar depois).
+- Se `precisa_humano` ou prioridade `alta`, vira **alerta**: aparece em *Alertas*, com contador no menu e uma faixa vermelha
+  no topo de todas as páginas do painel. A lista vem **ordenada por prioridade** (coluna gerada `prioridade_peso`).
+- A classificação roda **em paralelo** com a resposta e, se falhar, **não atrapalha o cliente**: a resposta sai do mesmo jeito.
+- Categorias: agendamento, alteração, dúvida, financeiro, reclamação, urgência, outro (e "sistema" para alertas do próprio sistema).
+
+### E se a IA cair por alguns minutos? O cliente perde a mensagem?
+
+Não. A mensagem é **gravada no banco antes de qualquer chamada à IA** (o webhook só grava e responde 200). Ela só sai do estado
+`pendente` quando é respondida. Quando a API da IA falha (fora do ar, sobrecarga 529, limite 429, sem crédito, timeout):
+
+1. O worker identifica que é **falha da IA** e não da mensagem (`ehFalhaDaIa` em `src/lib/atendimento/resiliencia.ts`).
+   Erro da própria requisição (400, bug no código) não entra em retentativa infinita.
+2. A conversa guarda quantas vezes falhou e **quando tentar de novo**: 1, 2, 4, 8 e no máximo 15 minutos.
+3. A varredura (a cada minuto, via pg_cron) respeita essa espera e tenta de novo sozinha.
+4. Na 2ª falha seguida aparece um **alerta "IA fora do ar"** no painel, e a conversa mostra que as mensagens estão guardadas.
+   A equipe pode responder na mão se for urgente.
+5. Quando a IA volta, ela lê **todas** as mensagens acumuladas, responde de uma vez e **pede desculpas pela demora**
+   (se passou de 5 minutos). O alerta fecha sozinho.
+6. Depois de 24 h sem conseguir, a mensagem vai para a equipe responder (resposta automática de ontem não ajuda ninguém).
+
+Tudo isso é coberto por testes (`tests/unit/resiliencia.test.ts`).
+
+### Como saber se a IA está classificando certo?
+
+Com dados, não com impressão. Em `evals/classificacao/casos.json` há **50 mensagens fictícias rotuladas à mão** (o gabarito),
+incluindo casos difíceis: "sim" que só faz sentido com o contexto, mensagem que mistura dúvida e agendamento, dor de dente
+pedindo horário (é urgência, não agendamento) e uma tentativa de manipular o classificador.
+
+```bash
+npm run eval        # precisa de ANTHROPIC_API_KEY no .env.local; custa alguns centavos
+```
+
+O executor (`evals/classificacao.eval.ts`) classifica as 50, compara com o gabarito e grava em `evals/resultados/`:
+
+- acurácia de categoria, prioridade e "precisa de pessoa";
+- precisão, revocação e F1 por categoria, e F1 macro;
+- **revocação de alertas**: das mensagens que deveriam avisar a equipe, quantas avisaram (o erro mais caro é o alerta perdido);
+- matriz de confusão e a lista de cada erro;
+- custo e tempo da rodada.
+
+Cada rodada é **comparada com a anterior** (ex.: `Acurácia da categoria | 94.0% (+6.0 p.p.)`). Para testar uma mudança, suba
+`VERSAO_CLASSIFICADOR`, edite o prompt ou troque o modelo (`EVAL_MODEL=claude-sonnet-5-5 npm run eval`) e veja se os
+números subiram. O teste falha se a revocação de alertas cair abaixo de 80%, então uma piora grosseira não passa despercebida.
+As funções de métrica são puras e testadas (`tests/unit/metricas.test.ts`).
+
+### Como a empresa recebe pelo Pix?
+
+Opcional, por empresa, em *Mapa do atendimento → Forma de pagamento*. Ligado, a IA pergunta antes de agendar se o cliente
+prefere **Pix agora pela conversa ou pagar no local**. Com Pix, ela manda a chave cadastrada (com o titular e o valor) e pede
+o comprovante. A escolha fica no agendamento e aparece na agenda, no aviso à equipe e no evento do Google.
+A IA **nunca confirma que recebeu um pagamento** (ela não vê a conta), e problema com cobrança vira alerta financeiro.
+Sem chave cadastrada, o código não deixa a IA aceitar Pix.
+
+### Como uma empresa não vê os dados da outra?
+
+- A empresa vem do **canal** (segredo na URL do webhook, só o hash fica no banco), nunca do que o cliente escreve.
+- **RLS** em todas as tabelas (`minhas_empresas()`), chaves estrangeiras compostas `(empresa_id, id)` para nada apontar para
+  outra empresa, e grants por coluna (o painel só altera o que precisa).
+- Testes de isolamento rodam num Postgres de verdade em memória (PGlite): `tests/db/seguranca.test.ts`.
+
+### Dois clientes podem pegar o mesmo horário?
+
+Não. O agendamento é uma função do banco (`criar_agendamento`) com **constraint de exclusão** por profissional
+(`exclude using gist` sobre o período) e chave de idempotência. Nada de "checar e depois inserir" no código.
+
+## Decisões de arquitetura
+
+- **WhatsApp via Evolution API** (gratuita, QR Code), uma instância por empresa. Risco de bloqueio aceito; a API oficial da Meta fica para depois.
+- **Fila sem serviço extra**: o webhook grava e `after()` processa; a varredura refaz o que ficou para trás.
+- **Prompt de segurança fixo** (`src/lib/agente/prompt.ts`); a empresa só edita campos guiados, e as regras de fluxo
+  (pedir nome, remarcar, cancelar, pagamento) são aplicadas **no código** e só descritas no prompt.
+- **Aviso à empresa é passo fixo do código** (com status e reenvio), não depende da IA lembrar.
+- **Painel é a fonte da verdade** do Google Agenda; eventos criados à mão no Google só bloqueiam horário.
+- **LGPD**: aviso de atendimento automatizado na 1ª resposta; a IA não pede documentos nem dados de saúde; a tela da equipe
+  mostra só o primeiro nome do cliente.
+- **Custo por empresa**: cada chamada grava tokens e custo estimado (`uso_ia`); `/admin` mostra o gasto do mês.
+- **Anti-abuso**: no máximo 30 respostas por conversa/hora e 40/hora no simulador.
 
 ## Stack
 
-Next.js 16 (App Router) · Supabase (Postgres, Auth, RLS) · Claude (`@anthropic-ai/sdk`) · Evolution API v2 · Google Calendar API · Vitest + PGlite.
+Next.js 16 (App Router, server actions) · TypeScript · Supabase (Postgres, Auth, RLS, pg_cron) · Claude Haiku 5.5
+(`@anthropic-ai/sdk`) · Evolution API v2 · Google Calendar API · zod · Vitest + PGlite · Vercel.
+
+## Testes
+
+```bash
+npm test            # testes de unidade e de banco (PGlite: Postgres em memória, não precisa de Supabase)
+npm run eval        # avaliação do classificador com a IA de verdade
+npx tsc --noEmit && npm run lint && npm run build
+```
+
+Cobrem: agendamento atômico e concorrência, isolamento entre empresas (RLS), validação do webhook, idempotência,
+disponibilidade com fuso, regras de fluxo e de pagamento, prompt (injeção pelo texto da empresa), classificador com cliente
+falso, retentativa quando a IA cai e as métricas da avaliação.
 
 ## Rodando localmente
 
 ```bash
 npm install
-cp .env.example .env.local   # preencha
-npm test                     # 84 testes (banco em memória, não precisa de Supabase)
+cp .env.example .env.local   # preencha (nunca suba este arquivo)
+npm test
 npm run dev
 ```
 
 ## Colocando no ar
 
-### 1. Supabase
-
-1. Crie um projeto em supabase.com.
-2. Rode as migrações **em ordem** (SQL Editor ou `supabase db push`):
-   `supabase/migrations/20261203000001_esquema.sql`, `..._rls.sql`, `..._funcoes.sql`, `..._seguranca_e_fluxo.sql`, `..._uso_ia.sql`.
-3. Authentication → URL Configuration: coloque a URL do app em *Site URL*.
-4. Copie URL, anon key e service_role key para as variáveis de ambiente.
-
-### 2. Evolution API (WhatsApp, gratuita)
-
-Instale a **Evolution API v2** numa VM com Docker seguindo o guia oficial (doc.evolution-api.com), com HTTPS e uma
-`AUTHENTICATION_API_KEY` forte. Essa chave vai em `EVOLUTION_API_KEY` e a URL pública em `EVOLUTION_URL`.
-O app cria uma instância por empresa e configura o webhook sozinho (tela *WhatsApp e Google*).
-
-> Confira os endpoints em `src/lib/whatsapp/evolution.ts` contra a versão instalada
-> (`/instance/create`, `/instance/connect`, `/instance/connectionState`, `/instance/logout`, `/webhook/set`, `/message/sendText`).
-> Evolution usa WhatsApp Web não oficial: existe risco de bloqueio do número. Para produção grande, o caminho é a API oficial da Meta.
-
-### 3. Google Agenda (opcional)
-
-1. console.cloud.google.com → novo projeto → ative a **Google Calendar API**.
-2. Tela de consentimento OAuth (externo) com os escopos `calendar.events`, `calendar.calendarlist.readonly` e `userinfo.email`.
-3. Credenciais → ID do cliente OAuth → *Aplicativo da Web* → URI de redirecionamento: `https://SEU-APP/api/google/callback`.
-4. Em modo de teste o Google expira o acesso em 7 dias; para clientes reais publique o app (passa por verificação).
-
-### 4. Deploy (Vercel)
-
-1. Importe o repositório na Vercel e cadastre as variáveis do `.env.example`.
-2. As rotas do webhook e da varredura usam `maxDuration` de 120 s e 300 s (precisa do Fluid Compute, padrão na Vercel).
-
-### 5. Varredura a cada minuto (obrigatória)
-
-Ela responde mensagens que ficaram para trás, reenvia avisos e sincroniza o Google. A Vercel Hobby só tem cron diário,
-então use o **pg_cron do Supabase** (SQL Editor):
+1. **Supabase**: crie o projeto e rode as migrações de `supabase/migrations/` **em ordem** (SQL Editor ou `supabase db push`).
+   Em *Authentication → URL Configuration*, coloque a URL do app em *Site URL*.
+2. **Evolution API v2** numa máquina com Docker e HTTPS, com `AUTHENTICATION_API_KEY` forte (`EVOLUTION_URL`, `EVOLUTION_API_KEY`).
+   O app cria uma instância por empresa e configura o webhook sozinho. Guia: `docs/PASSAGEM-EVOLUTION-LOCAL.md`.
+3. **Google Agenda (opcional)**: ative a Calendar API, crie o OAuth (*Aplicativo da Web*) com redirecionamento
+   `https://SEU-APP/api/google/callback`. Em modo de teste o acesso expira em 7 dias: publique o app para clientes reais.
+4. **Vercel**: importe o repositório e cadastre as variáveis do `.env.example`.
+5. **Varredura a cada minuto (obrigatória)** com o pg_cron do Supabase:
 
 ```sql
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
-
-select cron.schedule(
-  'iris-varrer',
-  '* * * * *',
-  $$ select net.http_get(
-       url := 'https://SEU-APP/api/worker/varrer',
-       headers := jsonb_build_object('Authorization', 'Bearer SEU_CRON_SECRET')
-     ) $$
-);
+select cron.schedule('iris-varrer', '* * * * *', $$
+  select net.http_get(
+    url := 'https://SEU-APP/api/worker/varrer',
+    headers := jsonb_build_object('Authorization', 'Bearer SEU_CRON_SECRET')
+  ) $$);
 ```
 
-(Para não deixar o segredo no SQL, guarde-o no Supabase Vault e leia com `vault.decrypted_secrets`.)
-
-## Uso
-
-1. Crie a conta em `/entrar` e a empresa (escolha o nicho: já vem com serviços e horários de exemplo).
-2. Ajuste **Serviços**, **Profissionais e horários** e **Dados da empresa** (WhatsApp que recebe os avisos).
-3. **Testar a IA**: converse como cliente; nada é gravado.
-4. **WhatsApp e Google**: leia o QR Code com o celular da empresa e (opcional) conecte o Google.
-5. **Comportamento da IA** → *Ligar IA*.
+Passo a passo completo: `docs/O-QUE-VOCE-PRECISA-FAZER.md`. Segurança: `docs/SEGURANCA.md`.
 
 ## Estrutura
 
 ```
 src/app/api/webhooks/evolution/[token]  entrada do WhatsApp
 src/app/api/worker/varrer               varredura (cron)
-src/app/api/google/*                    OAuth do Google
-src/app/painel/*                        painel da empresa
-src/lib/agente/*                        prompt fixo, ferramentas e loop do Claude
-src/lib/atendimento/*                   entrada, worker, operações de agenda, avisos, Google sync
-src/lib/agenda/disponibilidade.ts       cálculo de horários livres (fuso da empresa)
-supabase/migrations/*                   esquema, RLS e funções atômicas
-tests/                                  testes (PGlite: Postgres em memória)
+src/app/painel/*                        painel da empresa (alertas, conversas, agenda, fluxo, simulador...)
+src/app/equipe                          tela da equipe para TV/PC
+src/lib/agente/                         prompt fixo, ferramentas, loop do Claude e classificador
+src/lib/atendimento/                    worker, resiliência, regras de fluxo, operações de agenda, avisos, Google
+src/lib/avaliacao/metricas.ts           métricas da avaliação
+evals/                                  50 casos rotulados, executor e resultados
+supabase/migrations/                    esquema, RLS e funções atômicas
+tests/                                  unidade e banco (PGlite)
 ```
 
-Partes reaproveitadas como referência do [ZapFlow](https://github.com/matheusmongarde/zapflow) (MIT): ideia do debounce
-de mensagens, modo humano/IA por conversa e formato do webhook da Evolution. O resto foi escrito para multiempresa e agendamento.
+O [ZapFlow](https://github.com/matheusmongarde/zapflow) (MIT) serviu de referência para o debounce de mensagens, o modo
+humano/IA por conversa e o formato do webhook da Evolution. O resto foi escrito para multiempresa e agendamento.

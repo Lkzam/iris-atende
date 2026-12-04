@@ -28,6 +28,10 @@ Revisão manual do código + testes automatizados. Itens marcados ✅ têm teste
 | Erro interno na tela | Falha da Evolution mostra mensagem genérica; detalhe só no log | — |
 | Dependências | `npm audit`: 0 vulnerabilidades (override de `@stablelib/ed25519`) | — |
 | XSS | React escapa tudo; nenhum `dangerouslySetInnerHTML` | — |
+| Classificação da IA com formato inválido ou manipulada pelo cliente | Ferramenta *strict* + zod + `check` no banco; prompt manda ignorar instruções na mensagem; caso de injeção na avaliação | ✅ `classificador.test.ts`, `classificacoes.test.ts` |
+| Painel reescrever/forjar classificação ou alerta | Sem política de insert; update só das colunas `resolvido_em`/`resolvido_por`, RLS por empresa | ✅ `classificacoes.test.ts` |
+| Chave Pix da empresa "fugindo" do prompt | Tags removidas, até 140 caracteres; Pix só é aceito pelo código se houver chave; IA nunca confirma pagamento | ✅ `prompt.test.ts`, `regras.test.ts` |
+| IA fora do ar | Mensagem fica pendente; retentativa com espera crescente; alerta na 2ª falha; erro só depois de 24 h | ✅ `resiliencia.test.ts` |
 | LGPD | Aviso de atendimento automatizado; a IA não pede CPF, cartão, endereço nem dados de saúde | ✅ (prompt) |
 
 ## Riscos que continuam (aceitos ou para depois)

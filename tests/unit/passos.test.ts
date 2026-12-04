@@ -34,6 +34,7 @@ describe("mapa do atendimento: o que cada bloco salva", () => {
     const liberadas = new Set([
       "nome_assistente", "tom", "boas_vindas", "faq", "regras", "antecedencia_min_horas", "janela_dias", "intervalo_slots_min",
       "ia_ativa", "ia_pode_remarcar", "ia_pode_cancelar", "antecedencia_alteracao_horas", "pedir_nome",
+      "pagamento_perguntar", "pagamento_pix_chave", "pagamento_pix_titular", "pagamento_instrucoes",
     ]);
     for (const p of Object.values(PASSOS)) for (const c of p.campos) expect(liberadas.has(c.nome)).toBe(true);
   });

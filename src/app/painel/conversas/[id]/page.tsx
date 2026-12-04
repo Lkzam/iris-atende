@@ -14,7 +14,7 @@ async function conversaDaEmpresa(id: string) {
   const sb = await supabaseUsuario();
   const { data } = await sb
     .from("conversas")
-    .select("id, empresa_id, modo, pausada_ate, clientes(nome, telefone), canais(id, empresa_id, tipo, instancia, status, numero)")
+    .select("id, empresa_id, modo, pausada_ate, ia_falhas, ia_proxima_tentativa, clientes(nome, telefone), canais(id, empresa_id, tipo, instancia, status, numero)")
     .eq("id", id)
     .maybeSingle();
   return data;
@@ -81,6 +81,14 @@ export default async function Conversa({ params }: { params: Promise<{ id: strin
         <p className="sutil">+{cliente.telefone}</p>
       </div>
       <Atualizar segundos={10} />
+      {c.ia_falhas > 0 && (
+        <div className="aviso erro" role="status">
+          A IA está fora do ar nesta conversa ({c.ia_falhas} tentativa{c.ia_falhas > 1 ? "s" : ""}). As mensagens do cliente estão guardadas e
+          serão respondidas sozinhas
+          {c.ia_proxima_tentativa ? ` (próxima tentativa às ${formatarDataHora(new Date(c.ia_proxima_tentativa), fuso)})` : ""}. Se for
+          urgente, responda você mesmo aqui embaixo.
+        </div>
+      )}
       <section className="cartao">
         <form action={mudarModo} className="linha" style={{ alignItems: "center", marginBottom: 12 }}>
           <input type="hidden" name="id" value={id} />
@@ -112,6 +120,7 @@ export default async function Conversa({ params }: { params: Promise<{ id: strin
                 {formatarDataHora(new Date(m.criado_em), fuso)}
                 {m.status === "erro" ? ` · não enviada${m.erro ? `: ${m.erro}` : ""}` : ""}
                 {m.status === "ignorada" ? " · IA não respondeu" : ""}
+                {m.status === "pendente" && m.autor === "cliente" ? " · aguardando resposta" : ""}
               </span>
             </div>
           ))}

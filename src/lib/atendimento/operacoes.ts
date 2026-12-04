@@ -20,7 +20,7 @@ import type { ContextoConversa, Operacoes, ResultadoFerramenta } from "@/lib/age
 import { formatarPreco, lerPeriodo, periodoTexto } from "./formatos";
 import { avisarEmpresa } from "./avisos";
 import { sincronizarAgendamento } from "./sincronizacao";
-import { bloqueioDeAlteracao as regraDeAlteracao, faltaNome } from "./regras";
+import { bloqueioDeAlteracao as regraDeAlteracao, faltaNome, problemaPagamento } from "./regras";
 
 interface ProfissionalDoServico {
   id: string;
@@ -240,10 +240,13 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
       };
     },
 
-    async agendar({ servico_id, profissional_id, inicio, nome_cliente }) {
+    async agendar({ servico_id, profissional_id, inicio, nome_cliente, forma_pagamento }) {
       if (faltaNome(ctx.config, nome_cliente)) {
         return { ok: false, erro: "Pergunte o nome do cliente e chame agendar de novo com nome_cliente." };
       }
+      const erroPagamento = problemaPagamento(ctx.config, forma_pagamento);
+      if (erroPagamento) return { ok: false, erro: erroPagamento };
+      const pagamento = ctx.config.pagamentoPerguntar ? (forma_pagamento ?? null) : null;
       const servico = await carregarServico(servico_id);
       if (!servico) return { ok: false, erro: "Serviço não encontrado." };
       const quando = localParaData(inicio, ctx.fuso);
@@ -261,6 +264,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
           profissional: p.nome,
           quando: formatarDataHora(quando, ctx.fuso),
           preco: formatarPreco(servico.tipo_preco, servico.preco_centavos),
+          ...(pagamento ? { pagamento: pagamento === "pix" ? "Pix pela conversa" : "presencial" } : {}),
         };
         if (ctx.simulacao) return { ok: true, agendamento: { id: SIMULACAO_ID, ...resumo } }; // igual ao real: a IA não pode tratar como falha
 
@@ -286,10 +290,16 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
           await sb.from("clientes").update({ nome: nome_cliente.trim() }).eq("empresa_id", empresa).eq("id", ctx.clienteId);
         }
         if (r.resultado === "criado") {
+          if (pagamento) {
+            await sb.from("agendamentos").update({ forma_pagamento: pagamento }).eq("empresa_id", empresa).eq("id", r.agendamento!.id);
+          }
+          const linhaPagamento = pagamento
+            ? `\nPagamento: ${pagamento === "pix" ? "Pix pela conversa (conferir o comprovante)" : "presencial"}`
+            : "";
           await aposMudanca(
             r.agendamento!.id,
             "agendamento_criado",
-            `📅 *Novo agendamento*\n${nomeCliente(nome_cliente)} (+${ctx.clienteTelefone})\n${resumo.servico} com ${resumo.profissional}\n${resumo.quando}`,
+            `📅 *Novo agendamento*\n${nomeCliente(nome_cliente)} (+${ctx.clienteTelefone})\n${resumo.servico} com ${resumo.profissional}\n${resumo.quando}${linhaPagamento}`,
           );
         }
         return { ok: true, agendamento: { id: r.agendamento!.id, ...resumo } };

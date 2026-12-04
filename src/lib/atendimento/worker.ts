@@ -6,7 +6,16 @@ import { responderCliente } from "@/lib/agente/agente";
 import { AVISO_AUTOMACAO } from "@/lib/agente/prompt";
 import { custoUsd, somarPorModelo } from "@/lib/agente/custos";
 import type { ContextoConversa, MensagemHistorico } from "@/lib/agente/tipos";
+import { classificarMensagem, geraAlerta, VERSAO_CLASSIFICADOR, type ResultadoClassificador } from "@/lib/agente/classificador";
 import { enviarPeloCanal, type Canal } from "./envio";
+import {
+  atrasoEmMinutos,
+  ehFalhaDaIa,
+  ESPERA_MAXIMA_MS,
+  FALHAS_PARA_ALERTAR,
+  proximaTentativa,
+  resumoDoErro,
+} from "./resiliencia";
 import { operacoesDaConversa } from "./operacoes";
 import { avisarEmpresa } from "./avisos";
 
@@ -16,7 +25,6 @@ function clienteAnthropic() {
   return anthropic;
 }
 
-const DESISTIR_APOS_MS = 10 * 60_000; // mensagem pendente há mais que isso vira erro (não responde fora de hora)
 /** Anti-abuso/custo: respostas da IA por conversa na última hora. Passou disso, a conversa vai para a equipe. */
 export const LIMITE_RESPOSTAS_POR_HORA = 30;
 /**
@@ -42,7 +50,8 @@ export type ResultadoProcessamento =
   | "aguardando_cliente"
   | "ocupado"
   | "pausado"
-  | "sem_resposta";
+  | "sem_resposta"
+  | "ia_indisponivel"; // a IA não respondeu: as mensagens continuam pendentes e a varredura tenta de novo
 
 /**
  * Processa as mensagens pendentes de uma conversa: junta as mensagens seguidas, chama o agente e envia.
@@ -50,7 +59,7 @@ export type ResultadoProcessamento =
  */
 export async function processarConversa(
   conversaId: string,
-  opcoes: { esperarSilencioMs?: number } = {},
+  opcoes: { esperarSilencioMs?: number; respeitarEsperaDaIa?: boolean } = {},
 ): Promise<ResultadoProcessamento> {
   const sb = supabaseAdmin();
   const { data: travou } = await sb.rpc("reivindicar_conversa", { p_conversa: conversaId, p_segundos: 180 });
@@ -62,11 +71,15 @@ export async function processarConversa(
       const { data: conversa } = await sb
         .from("conversas")
         .select(
-          "id, empresa_id, cliente_id, modo, pausada_ate, aviso_automacao_enviado, canais(id, empresa_id, tipo, instancia, status, numero), clientes(nome, telefone), empresas(nome, nicho, fuso, endereco, config_ia(*))",
+          "id, empresa_id, cliente_id, modo, pausada_ate, aviso_automacao_enviado, ia_falhas, ia_proxima_tentativa, canais(id, empresa_id, tipo, instancia, status, numero), clientes(nome, telefone), empresas(nome, nicho, fuso, endereco, config_ia(*))",
         )
         .eq("id", conversaId)
         .single();
       if (!conversa) return "sem_pendentes";
+      // A IA falhou há pouco nesta conversa: a varredura espera o tempo combinado antes de tentar de novo.
+      if (opcoes.respeitarEsperaDaIa && conversa.ia_proxima_tentativa && new Date(conversa.ia_proxima_tentativa).getTime() > Date.now()) {
+        return "ia_indisponivel";
+      }
 
       const { data: pendentes } = await sb
         .from("mensagens")
@@ -84,8 +97,9 @@ export async function processarConversa(
       const marcar = (status: string, erro?: string) =>
         sb.from("mensagens").update({ status, erro: erro ?? null }).in("id", ids);
 
-      if (Date.now() - new Date(pendentes[0].criado_em).getTime() > DESISTIR_APOS_MS) {
-        await marcar("erro", "Não foi respondida a tempo.");
+      const primeiraPendente = new Date(pendentes[0].criado_em);
+      if (Date.now() - primeiraPendente.getTime() > ESPERA_MAXIMA_MS) {
+        await marcar("erro", "Ficou sem resposta por mais de 24 h (IA fora do ar). Responda pelo painel.");
         return "sem_resposta";
       }
 
@@ -131,7 +145,7 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
 
       const { data: anteriores } = await sb
         .from("mensagens")
-        .select("autor, texto, direcao, status")
+        .select("id, autor, texto, direcao, status")
         .eq("conversa_id", conversaId)
         .neq("status", "erro")
         .order("criado_em", { ascending: false })
@@ -149,6 +163,7 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         clienteNome: cliente.nome,
         clienteTelefone: cliente.telefone,
         simulacao,
+        atrasoMinutos: atrasoEmMinutos(primeiraPendente, new Date()),
         config: {
           nomeAssistente: String(cfg.nome_assistente ?? "Iris"),
           tom: String(cfg.tom ?? ""),
@@ -163,22 +178,54 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
           iaPodeCancelar: cfg.ia_pode_cancelar !== false,
           antecedenciaAlteracaoHoras: Number(cfg.antecedencia_alteracao_horas ?? 0),
           pedirNome: cfg.pedir_nome !== false,
+          pagamentoPerguntar: cfg.pagamento_perguntar === true,
+          pagamentoPixChave: String(cfg.pagamento_pix_chave ?? ""),
+          pagamentoPixTitular: String(cfg.pagamento_pix_titular ?? ""),
+          pagamentoInstrucoes: String(cfg.pagamento_instrucoes ?? ""),
         },
       };
 
-      const resposta = await responderCliente({
+      // Classifica (JSON estruturado) em paralelo com a resposta. Falha na classificação nunca impede a resposta.
+      const idsPendentes = new Set(ids);
+      const textosNovos = (anteriores ?? []).filter((m) => idsPendentes.has(m.id)).map((m) => m.texto);
+      const ultimaResposta = [...historico].reverse().find((m) => m.autor === "ia" || m.autor === "humano")?.texto ?? null;
+      const classificando = classificarMensagem({
         cliente: clienteAnthropic(),
         modelo: env("ANTHROPIC_MODEL"),
-        contexto,
-        historico,
-        operacoes: operacoesDaConversa(contexto, sb),
+        mensagens: textosNovos,
+        ultimaResposta,
       });
+      classificando.catch(() => {}); // o erro é tratado abaixo; evita "unhandled rejection" se a resposta falhar antes
 
-      if (resposta?.uso.length) {
-        // Controle de custo por empresa. Falhar aqui não pode impedir a resposta ao cliente.
+      let resposta: Awaited<ReturnType<typeof responderCliente>>;
+      try {
+        resposta = await responderCliente({
+          cliente: clienteAnthropic(),
+          modelo: env("ANTHROPIC_MODEL"),
+          contexto,
+          historico,
+          operacoes: operacoesDaConversa(contexto, sb),
+        });
+      } catch (erro) {
+        if (!ehFalhaDaIa(erro)) throw erro;
+        // IA fora do ar: NÃO perde a mensagem. Fica pendente e a conversa guarda quando tentar de novo.
+        await registrarFalhaDaIa(conversa, erro, simulacao, pendentes.length);
+        return "ia_indisponivel";
+      }
+      if (conversa.ia_falhas > 0) await iaVoltou(conversaId);
+
+      const classificado = await classificando.catch((e) => {
+        console.error("[classificacao]", resumoDoErro(e));
+        return null;
+      });
+      if (classificado) await gravarClassificacao(conversa.empresa_id, conversaId, classificado, simulacao);
+
+      const usoTotal = [...(resposta?.uso ?? []), ...(classificado ? [classificado.uso] : [])];
+      if (usoTotal.length) {
+        // Controle de custo por empresa (resposta + classificação). Falhar aqui não pode impedir a resposta ao cliente.
         const respostaId = crypto.randomUUID();
         const { error } = await sb.from("uso_ia").insert(
-          somarPorModelo(resposta.uso).map((u) => ({
+          somarPorModelo(usoTotal).map((u) => ({
             empresa_id: conversa.empresa_id,
             conversa_id: conversaId,
             resposta_id: respostaId,
@@ -236,6 +283,63 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
   }
 }
 
+/** Guarda a classificação. Vira alerta no painel se precisa de pessoa ou é prioridade alta (nunca no simulador). */
+async function gravarClassificacao(empresaId: string, conversaId: string, r: ResultadoClassificador, simulacao: boolean) {
+  const { error } = await supabaseAdmin()
+    .from("classificacoes")
+    .insert({
+      empresa_id: empresaId,
+      conversa_id: conversaId,
+      ...r.classificacao,
+      alerta: !simulacao && geraAlerta(r.classificacao),
+      simulacao,
+      modelo: r.uso.modelo,
+      versao_prompt: VERSAO_CLASSIFICADOR,
+    });
+  if (error) console.error("[classificacao] gravar", error.message);
+}
+
+async function registrarFalhaDaIa(
+  conversa: { id: string; empresa_id: string; ia_falhas: number },
+  erro: unknown,
+  simulacao: boolean,
+  pendentes: number,
+) {
+  const sb = supabaseAdmin();
+  const falhas = conversa.ia_falhas + 1;
+  const motivo = resumoDoErro(erro);
+  console.error(`[worker] IA indisponível (falha ${falhas}) na conversa ${conversa.id}:`, motivo);
+  await sb
+    .from("conversas")
+    .update({ ia_falhas: falhas, ia_proxima_tentativa: proximaTentativa(falhas, new Date()).toISOString(), ia_ultimo_erro: motivo })
+    .eq("id", conversa.id);
+  if (falhas === FALHAS_PARA_ALERTAR && !simulacao) {
+    await sb.from("classificacoes").insert({
+      empresa_id: conversa.empresa_id,
+      conversa_id: conversa.id,
+      categoria: "sistema",
+      prioridade: "alta",
+      assunto: `IA fora do ar: ${pendentes} mensage${pendentes > 1 ? "ns aguardando" : "m aguardando"} resposta`,
+      precisa_humano: true,
+      alerta: true,
+      modelo: "sistema",
+      versao_prompt: "-",
+    });
+  }
+}
+
+/** A IA respondeu de novo: zera o contador e fecha o alerta de "IA fora do ar" desta conversa. */
+async function iaVoltou(conversaId: string) {
+  const sb = supabaseAdmin();
+  await sb.from("conversas").update({ ia_falhas: 0, ia_proxima_tentativa: null, ia_ultimo_erro: null }).eq("id", conversaId);
+  await sb
+    .from("classificacoes")
+    .update({ resolvido_em: new Date().toISOString() })
+    .eq("conversa_id", conversaId)
+    .eq("categoria", "sistema")
+    .is("resolvido_em", null);
+}
+
 /** Conversas com mensagens esquecidas na fila (função caiu, deploy no meio etc.). */
 export async function processarPendentesAtrasadas(limite = 10) {
   const { data } = await supabaseAdmin()
@@ -248,7 +352,7 @@ export async function processarPendentesAtrasadas(limite = 10) {
     .limit(100);
   const conversas = [...new Set((data ?? []).map((m) => m.conversa_id))].slice(0, limite);
   for (const id of conversas) {
-    await processarConversa(id).catch((e) => console.error("[varredura] conversa", id, e));
+    await processarConversa(id, { respeitarEsperaDaIa: true }).catch((e) => console.error("[varredura] conversa", id, e));
   }
   return conversas.length;
 }

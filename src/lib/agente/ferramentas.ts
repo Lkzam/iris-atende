@@ -75,12 +75,18 @@ export const FERRAMENTAS: Ferramenta[] = [
       profissional_id: opcional("ID do profissional escolhido, ou null se o cliente aceita qualquer um."),
       inicio: texto("Início no horário local da empresa, AAAA-MM-DDTHH:MM."),
       nome_cliente: opcional("Nome que o cliente informou, se informou."),
+      forma_pagamento: {
+        type: ["string", "null"],
+        enum: ["pix", "presencial", null],
+        description: "Como o cliente disse que vai pagar (só se o fluxo da empresa pede para perguntar), ou null.",
+      },
     },
     z.object({
       servico_id: uuid,
       profissional_id: uuid.nullable(),
       inicio: dataHoraLocal,
       nome_cliente: z.string().max(120).nullable(),
+      forma_pagamento: z.enum(["pix", "presencial"]).nullish(), // tolerante: resposta antiga sem o campo continua valendo
     }),
     (ops, e) => ops.agendar(e),
   ),
@@ -111,7 +117,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   ),
   ferramenta(
     "chamar_atendente",
-    "Passa a conversa para uma pessoa da equipe e pausa as respostas automáticas. Use quando o cliente pedir, reclamar ou quando você não tiver certeza.",
+    "Passa a conversa para uma pessoa da equipe e pausa as respostas automáticas. Use quando o cliente pedir, reclamar, tiver problema com pagamento/cobrança ou quando você não tiver certeza.",
     { motivo: texto("Resumo curto do motivo, para a equipe.") },
     z.object({ motivo: z.string().min(1).max(500) }),
     (ops, e) => ops.chamarAtendente(e),

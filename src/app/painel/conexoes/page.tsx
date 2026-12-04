@@ -103,7 +103,9 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
       if (estado !== canal.status) await supabaseAdmin().from("canais").update({ status: estado }).eq("id", canal.id);
       if (estado !== "conectado") qr = (await obterQrCode(configEvolution(), canal.instancia)).imagem;
     } catch (e) {
-      erroWhats = e instanceof Error ? e.message : String(e);
+      // O detalhe (URL e resposta da Evolution) fica só no log do servidor, não na tela do cliente.
+      console.error("[conexoes] evolution", e);
+      erroWhats = "O servidor do WhatsApp não respondeu. Tente de novo em alguns minutos.";
     }
   }
 
@@ -150,7 +152,7 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
           </>
         ) : (
           <>
-            {erroWhats && <div className="aviso erro">Erro ao falar com a Evolution API: {erroWhats}</div>}
+            {erroWhats && <div className="aviso erro">{erroWhats}</div>}
             {qr ? (
               <div style={{ textAlign: "center" }}>
                 <p>

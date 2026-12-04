@@ -44,7 +44,12 @@ async function reenviar(form: FormData) {
   revalidatePath("/painel/agenda");
 }
 
-const SELO: Record<string, string> = { confirmado: "ok", cancelado: "", concluido: "ok", faltou: "alerta" };
+const SELO: Record<string, { classe: string; texto: string }> = {
+  confirmado: { classe: "acao", texto: "Confirmado" },
+  cancelado: { classe: "", texto: "Cancelado" },
+  concluido: { classe: "ok", texto: "Concluído" },
+  faltou: { classe: "alerta", texto: "Faltou" },
+};
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
   const s = await exigirEmpresa();
@@ -85,13 +90,15 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
       <div className="cabecalho">
         <h1>Agenda</h1>
         <p className="sutil">
-          Próximos {janela} dias.{" "}
+          Próximos {janela} dias.
+        </p>
+        <nav className="abas" aria-label="Período">
           {[7, 14, 30, 60].map((d) => (
-            <a key={d} href={`?dias=${d}`} style={{ marginRight: 8 }}>
+            <a key={d} href={`?dias=${d}`} aria-current={d === janela ? "page" : undefined}>
               {d} dias
             </a>
           ))}
-        </p>
+        </nav>
       </div>
 
       {(avisos ?? []).length > 0 && (
@@ -139,7 +146,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                 const prof = a.profissionais as unknown as { nome: string };
                 return (
                   <tr key={a.id}>
-                    <td style={{ whiteSpace: "nowrap" }}>
+                    <td className="hora" style={{ whiteSpace: "nowrap", fontWeight: 650 }}>
                       {formatarHorario(a.inicio, fuso)}–{formatarHorario(a.fim, fuso)}
                     </td>
                     <td>
@@ -150,11 +157,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                       </div>
                     </td>
                     <td>
-                      <span className={`selo ${SELO[a.status] ?? ""}`}>{a.status}</span>
+                      <span className={`selo ${SELO[a.status]?.classe ?? ""}`}>{SELO[a.status]?.texto ?? a.status}</span>
                     </td>
-                    <td style={{ whiteSpace: "nowrap" }}>
+                    <td className="acoes-celula">
+                      <div className="acoes">
                       {a.status === "confirmado" && a.fim.getTime() > agora && (
-                        <form action={cancelar} style={{ display: "inline" }}>
+                        <form action={cancelar}>
                           <input type="hidden" name="id" value={a.id} />
                           <button className="perigo" type="submit">
                             Cancelar
@@ -163,14 +171,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                       )}
                       {a.status === "confirmado" && a.inicio.getTime() <= agora && (
                         <>
-                          <form action={marcar} style={{ display: "inline" }}>
+                          <form action={marcar}>
                             <input type="hidden" name="id" value={a.id} />
                             <input type="hidden" name="status" value="concluido" />
                             <button className="secundario" type="submit">
                               Concluído
                             </button>
                           </form>{" "}
-                          <form action={marcar} style={{ display: "inline" }}>
+                          <form action={marcar}>
                             <input type="hidden" name="id" value={a.id} />
                             <input type="hidden" name="status" value="faltou" />
                             <button className="secundario" type="submit">
@@ -179,6 +187,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                           </form>
                         </>
                       )}
+                      </div>
                     </td>
                   </tr>
                 );

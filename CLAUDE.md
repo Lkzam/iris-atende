@@ -23,7 +23,11 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 - **Simulador** (canal `tipo = 'simulador'`): IA real, sem gravar nem enviar nada.
 - **Fluxo editável pela empresa** (`config_ia`: pedir_nome, ia_pode_remarcar, ia_pode_cancelar, antecedencia_alteracao_horas):
   aplicado no código (`src/lib/atendimento/regras.ts`) e descrito no prompt.
-- **Anti-abuso**: máx. 30 respostas da IA por conversa/hora (`LIMITE_RESPOSTAS_POR_HORA` no worker).
+- **Anti-abuso**: máx. 30 respostas da IA por conversa/hora (`LIMITE_RESPOSTAS_POR_HORA` no worker) e 40/hora por empresa
+  no simulador (`LIMITE_SIMULADOR_POR_HORA`, conta em `uso_ia`).
+- **Tela da equipe** (`/equipe`): dia de cada profissional para deixar aberto num PC/TV; lógica pura em
+  `src/lib/agenda/dia-da-equipe.ts`; só primeiro nome do cliente, nunca telefone.
+- **Visual**: fonte Figtree (`next/font`), acento íris `#5b3fd1` (cor da marca, de propósito), CSP sem nonce em `next.config.ts`.
 - **Custo de IA por empresa**: cada resposta grava tokens e custo estimado em `uso_ia` (preços em `src/lib/agente/custos.ts`,
   atualizar ao trocar de modelo). Página `/admin` (só e-mails em `ADMIN_EMAILS`) mostra o gasto do mês por empresa.
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.

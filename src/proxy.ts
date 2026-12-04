@@ -22,12 +22,12 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data } = await sb.auth.getUser();
-  if (!data.user && /^\/(painel|admin)/.test(request.nextUrl.pathname)) {
+  if (!data.user && /^\/(painel|admin|equipe)/.test(request.nextUrl.pathname)) {
     return NextResponse.redirect(new URL("/entrar", request.url));
   }
   return resposta;
 }
 
 export const config = {
-  matcher: ["/painel/:path*", "/admin/:path*", "/cadastro/:path*", "/api/google/:path*"],
+  matcher: ["/painel/:path*", "/admin/:path*", "/equipe/:path*", "/cadastro/:path*", "/api/google/:path*"],
 };

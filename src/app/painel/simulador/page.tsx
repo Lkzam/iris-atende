@@ -2,7 +2,8 @@ import { revalidatePath } from "next/cache";
 import { exigirEmpresa } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { segredoAleatorio, sha256 } from "@/lib/cripto";
-import { processarConversa } from "@/lib/atendimento/worker";
+import { redirect } from "next/navigation";
+import { LIMITE_SIMULADOR_POR_HORA, processarConversa, simuladorNoLimite } from "@/lib/atendimento/worker";
 import type { Canal } from "@/lib/atendimento/envio";
 import { obterConversa } from "@/lib/atendimento/entrada";
 
@@ -52,6 +53,7 @@ async function enviar(form: FormData) {
   const s = await exigirEmpresa();
   const texto = String(form.get("texto") ?? "").trim().slice(0, 2000);
   if (!texto) return;
+  if (await simuladorNoLimite(s.empresaId)) redirect("/painel/simulador?limite=1");
   const sb = supabaseAdmin();
   const { canal, conversaId } = await conversaDeTeste(s.empresaId);
   await sb.from("mensagens").insert({
@@ -74,8 +76,9 @@ async function recomecar() {
   revalidatePath("/painel/simulador");
 }
 
-export default async function Simulador() {
+export default async function Simulador({ searchParams }: { searchParams: Promise<{ limite?: string }> }) {
   const s = await exigirEmpresa();
+  const { limite } = await searchParams;
   const sb = supabaseAdmin();
   const { data: canal } = await sb.from("canais").select("id").eq("instancia", `sim-${s.empresaId}`).eq("empresa_id", s.empresaId).maybeSingle();
   const { data: mensagens } = canal
@@ -91,6 +94,11 @@ export default async function Simulador() {
           enviado no WhatsApp. Funciona mesmo com a IA desligada.
         </p>
       </div>
+      {limite && (
+        <div className="aviso">
+          O teste chegou ao limite de {LIMITE_SIMULADOR_POR_HORA} respostas por hora. Tente de novo daqui a pouco.
+        </div>
+      )}
       <section className="cartao">
         <div className="conversa">
           {(mensagens ?? []).length === 0 && <p className="sutil">Mande um &quot;oi&quot; para começar.</p>}

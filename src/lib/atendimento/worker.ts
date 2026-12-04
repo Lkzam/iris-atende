@@ -19,6 +19,22 @@ function clienteAnthropic() {
 const DESISTIR_APOS_MS = 10 * 60_000; // mensagem pendente há mais que isso vira erro (não responde fora de hora)
 /** Anti-abuso/custo: respostas da IA por conversa na última hora. Passou disso, a conversa vai para a equipe. */
 export const LIMITE_RESPOSTAS_POR_HORA = 30;
+/**
+ * Anti-abuso/custo do "Testar a IA": respostas por EMPRESA na última hora. O cadastro é aberto e "Recomeçar"
+ * cria outra conversa, então o limite por conversa não basta: conta pelo uso_ia, que não é apagado.
+ */
+export const LIMITE_SIMULADOR_POR_HORA = 40;
+
+export async function simuladorNoLimite(empresaId: string, sb = supabaseAdmin()): Promise<boolean> {
+  const { count, error } = await sb
+    .from("uso_ia")
+    .select("id", { count: "exact", head: true })
+    .eq("empresa_id", empresaId)
+    .eq("simulacao", true)
+    .gte("criado_em", new Date(Date.now() - 3_600_000).toISOString());
+  if (error) throw error; // na dúvida, não chama a IA
+  return (count ?? 0) >= LIMITE_SIMULADOR_POR_HORA;
+}
 
 export type ResultadoProcessamento =
   | "respondido"

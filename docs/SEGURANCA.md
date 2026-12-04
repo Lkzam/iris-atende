@@ -1,4 +1,4 @@
-# Revisão de segurança (2026-12-03)
+# Revisão de segurança (2026-12-03, revista em 2026-12-04 — ver `shipshape-report.md`)
 
 Revisão manual do código + testes automatizados. Itens marcados ✅ têm teste em `tests/`.
 
@@ -21,8 +21,11 @@ Revisão manual do código + testes automatizados. Itens marcados ✅ têm teste
 | Nome do WhatsApp com instruções | Vira uma linha de até 40 caracteres, sem marcação | ✅ `prompt.test.ts` |
 | Texto da empresa "fugindo" do bloco de configuração | Tags removidas | ✅ `prompt.test.ts` |
 | Custo/abuso (cliente mandando mensagem sem parar) | Máx. 30 respostas da IA por conversa por hora; depois passa para a equipe e avisa | — (lógica no worker) |
+| Custo/abuso no "Testar a IA" (cadastro aberto) | Máx. 40 respostas por **empresa** por hora, contadas em `uso_ia` ("Recomeçar" não zera) | — (04/12/2026) |
+| Tela da equipe à vista na recepção | Só primeiro nome do cliente e serviço, nunca telefone | ✅ `dia-da-equipe.test.ts` |
 | Falha ao enviar resposta | Não chama a IA de novo em loop; marca erro para a equipe ver | — |
-| Clickjacking, sniffing, vazamento de URL | Cabeçalhos `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS | — |
+| Clickjacking, sniffing, vazamento de URL, script de terceiros | Cabeçalhos CSP (sem nonce), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS | — |
+| Erro interno na tela | Falha da Evolution mostra mensagem genérica; detalhe só no log | — |
 | Dependências | `npm audit`: 0 vulnerabilidades (override de `@stablelib/ed25519`) | — |
 | XSS | React escapa tudo; nenhum `dangerouslySetInnerHTML` | — |
 | LGPD | Aviso de atendimento automatizado; a IA não pede CPF, cartão, endereço nem dados de saúde | ✅ (prompt) |
@@ -35,4 +38,6 @@ Revisão manual do código + testes automatizados. Itens marcados ✅ têm teste
 3. **Sem limite de tentativas no login** além do que o Supabase já faz (Auth → Rate Limits). Revise lá.
 4. **Atendente (papel)**: hoje todo membro é dono; não há convite de funcionários nem papéis.
 5. **Backup**: Supabase grátis não faz backup diário com restauração; considere o plano Pro em produção.
-6. **Teste de invasão real** (pentest) com o sistema no ar ainda não foi feito.
+6. **"Confirm email" desligado no Supabase**: ligar antes de clientes reais (também protege o `/admin`).
+7. **Tela da equipe exige login de dono** no PC da recepção; próximo passo: link só-leitura com token.
+8. **Teste de invasão real** (pentest) com o sistema no ar ainda não foi feito.

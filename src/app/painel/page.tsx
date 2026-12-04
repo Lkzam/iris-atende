@@ -4,6 +4,7 @@ import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { formatarDataHora } from "@/lib/agenda/disponibilidade";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
+import { DateTime } from "luxon";
 
 export default async function Inicio() {
   const s = await exigirEmpresa();
@@ -40,11 +41,22 @@ export default async function Inicio() {
     .sort((x, y) => x.inicio.getTime() - y.inicio.getTime())
     .slice(0, 10);
 
+  const local = DateTime.fromMillis(agoraMs(), { zone: fuso }).setLocale("pt-BR");
+  const saudacao = local.hour < 12 ? "Bom dia" : local.hour < 18 ? "Boa tarde" : "Boa noite";
+  const feitos = passos.filter((p) => p.feito).length;
+
   return (
     <>
-      <div className="cabecalho">
-        <h1>Olá!</h1>
-        <p className="sutil">Resumo do atendimento da {s.empresaNome}.</p>
+      <div className="cabecalho com-acao">
+        <div>
+          <h1>{saudacao}!</h1>
+          <p className="sutil">
+            <span className="primeira-maiuscula">{local.toFormat("cccc, d 'de' LLLL")}</span> · {s.empresaNome}
+          </p>
+        </div>
+        <Link href="/equipe" className="botao secundario" target="_blank">
+          Abrir tela da equipe ↗
+        </Link>
       </div>
 
       {(avisos.data ?? []).length > 0 && (
@@ -55,23 +67,29 @@ export default async function Inicio() {
       )}
 
       <div className="grade">
-        <section className="cartao">
-          <h2>Primeiros passos</h2>
-          <table>
-            <tbody>
+        {feitos < passos.length && (
+          <section className="cartao">
+            <h2>Primeiros passos</h2>
+            <p className="sutil">
+              {feitos} de {passos.length} concluídos
+            </p>
+            <div className="progresso" aria-hidden="true">
+              <span style={{ width: `${Math.round((feitos / passos.length) * 100)}%` }} />
+            </div>
+            <ul className="passos">
               {passos.map((p) => (
-                <tr key={p.texto}>
-                  <td>
-                    <span className={`selo ${p.feito ? "ok" : "alerta"}`}>{p.feito ? "feito" : "falta"}</span>
-                  </td>
-                  <td>
-                    <Link href={p.link}>{p.texto}</Link>
-                  </td>
-                </tr>
+                <li key={p.texto} className={p.feito ? "feito" : ""}>
+                  <Link href={p.link}>
+                    <span className="marcador" aria-label={p.feito ? "feito" : "falta"}>
+                      {p.feito ? "✓" : ""}
+                    </span>
+                    <span className="texto-passo">{p.texto}</span>
+                  </Link>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </section>
+            </ul>
+          </section>
+        )}
 
         <section className="cartao">
           <h2>Próximos agendamentos</h2>

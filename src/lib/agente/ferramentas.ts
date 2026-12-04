@@ -75,11 +75,8 @@ export const FERRAMENTAS: Ferramenta[] = [
       profissional_id: opcional("ID do profissional escolhido, ou null se o cliente aceita qualquer um."),
       inicio: texto("Início no horário local da empresa, AAAA-MM-DDTHH:MM."),
       nome_cliente: opcional("Nome que o cliente informou, se informou."),
-      forma_pagamento: {
-        type: ["string", "null"],
-        enum: ["pix", "presencial", null],
-        description: "Como o cliente disse que vai pagar (só se o fluxo da empresa pede para perguntar), ou null.",
-      },
+      // Sem "enum" aqui: a API recusa enum junto com tipo ["string","null"]. Quem garante os valores é o zod abaixo.
+      forma_pagamento: opcional('Como o cliente disse que vai pagar: "pix" ou "presencial" (só se o fluxo da empresa pede para perguntar), ou null.'),
     },
     z.object({
       servico_id: uuid,

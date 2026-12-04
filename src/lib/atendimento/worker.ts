@@ -207,8 +207,9 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
           operacoes: operacoesDaConversa(contexto, sb),
         });
       } catch (erro) {
-        if (!ehFalhaDaIa(erro)) throw erro;
-        // IA fora do ar: NÃO perde a mensagem. Fica pendente e a conversa guarda quando tentar de novo.
+        // Qualquer falha da IA: NÃO perde a mensagem. Fica pendente e a conversa guarda quando tentar de novo.
+        // Fora do ar (rede, 529, 429...) alerta na 2ª falha; erro nosso (ex.: 400 por esquema inválido) alerta já,
+        // e as mensagens são respondidas sozinhas assim que a correção entra no ar.
         await registrarFalhaDaIa(conversa, erro, simulacao, pendentes.length);
         return "ia_indisponivel";
       }
@@ -308,18 +309,26 @@ async function registrarFalhaDaIa(
   const sb = supabaseAdmin();
   const falhas = conversa.ia_falhas + 1;
   const motivo = resumoDoErro(erro);
-  console.error(`[worker] IA indisponível (falha ${falhas}) na conversa ${conversa.id}:`, motivo);
+  const foraDoAr = ehFalhaDaIa(erro);
+  console.error(`[worker] ${foraDoAr ? "IA indisponível" : "Erro ao chamar a IA"} (falha ${falhas}) na conversa ${conversa.id}:`, motivo);
   await sb
     .from("conversas")
     .update({ ia_falhas: falhas, ia_proxima_tentativa: proximaTentativa(falhas, new Date()).toISOString(), ia_ultimo_erro: motivo })
     .eq("id", conversa.id);
-  if (falhas === FALHAS_PARA_ALERTAR && !simulacao) {
+  if (simulacao || falhas < (foraDoAr ? FALHAS_PARA_ALERTAR : 1)) return;
+  const { count } = await sb
+    .from("classificacoes")
+    .select("id", { count: "exact", head: true })
+    .eq("conversa_id", conversa.id)
+    .eq("categoria", "sistema")
+    .is("resolvido_em", null);
+  if (!count) {
     await sb.from("classificacoes").insert({
       empresa_id: conversa.empresa_id,
       conversa_id: conversa.id,
       categoria: "sistema",
       prioridade: "alta",
-      assunto: `IA fora do ar: ${pendentes} mensage${pendentes > 1 ? "ns aguardando" : "m aguardando"} resposta`,
+      assunto: `${foraDoAr ? "IA fora do ar" : "Erro ao chamar a IA"}: ${pendentes} mensage${pendentes > 1 ? "ns aguardando" : "m aguardando"} resposta`,
       precisa_humano: true,
       alerta: true,
       modelo: "sistema",

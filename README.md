@@ -9,15 +9,17 @@ uma pessoa vira **alerta no painel**.
 > Em produção em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de ponta a ponta com WhatsApp real
 > (Evolution API) e Google Agenda.
 
-![Painel: alertas por prioridade](docs/img/alertas.png)
+![Mapa do atendimento: o fluxo da conversa, com blocos editáveis pela empresa](docs/img/fluxo.png)
 
-| Testar a IA (com o JSON da classificação) | Mapa do atendimento (fluxo editável) |
+| Início (primeiros passos) | Conversas (IA ou atendente) |
 | --- | --- |
-| ![Simulador](docs/img/simulador.png) | ![Fluxo](docs/img/fluxo.png) |
-| **Agenda** | **Tela da equipe (TV/PC da recepção)** |
-| ![Agenda](docs/img/agenda.png) | ![Equipe](docs/img/equipe.png) |
+| ![Início](docs/img/inicio.png) | ![Conversas](docs/img/conversas.png) |
+| **Agenda** | **Serviços e preços** |
+| ![Agenda](docs/img/agenda.png) | ![Serviços](docs/img/servicos.png) |
+| **Profissionais e horários** | **Tela da equipe (TV/PC da recepção)** |
+| ![Profissionais](docs/img/profissionais.png) | ![Equipe](docs/img/equipe.png) |
 
-*Prints com dados fictícios de uma empresa de demonstração.*
+*Prints do sistema em uso; nomes e telefones de clientes foram tarjados.*
 
 ---
 
@@ -102,8 +104,9 @@ Ele é obrigado a chamar uma ferramenta com schema *strict* (`tool_choice` forç
 Não. A mensagem é **gravada no banco antes de qualquer chamada à IA** (o webhook só grava e responde 200). Ela só sai do estado
 `pendente` quando é respondida. Quando a API da IA falha (fora do ar, sobrecarga 529, limite 429, sem crédito, timeout):
 
-1. O worker identifica que é **falha da IA** e não da mensagem (`ehFalhaDaIa` em `src/lib/atendimento/resiliencia.ts`).
-   Erro da própria requisição (400, bug no código) não entra em retentativa infinita.
+1. O worker separa **IA fora do ar** (rede, 529, 429, sem crédito: `ehFalhaDaIa` em `src/lib/atendimento/resiliencia.ts`)
+   de **erro nosso** (ex.: 400 por uma ferramenta mal definida). Nos dois casos a mensagem fica guardada; o erro nosso
+   vira alerta na hora, e as mensagens são respondidas sozinhas assim que a correção entra no ar.
 2. A conversa guarda quantas vezes falhou e **quando tentar de novo**: 1, 2, 4, 8 e no máximo 15 minutos.
 3. A varredura (a cada minuto, via pg_cron) respeita essa espera e tenta de novo sozinha.
 4. Na 2ª falha seguida aparece um **alerta "IA fora do ar"** no painel, e a conversa mostra que as mensagens estão guardadas.

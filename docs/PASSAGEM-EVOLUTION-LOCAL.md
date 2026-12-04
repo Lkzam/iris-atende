@@ -1,6 +1,7 @@
 # Passagem: Evolution API no PC de casa (para o próximo Claude)
 
-Escrito em 03/12/2026 para continuar o trabalho em outra máquina. Leia também `CLAUDE.md` e `README.md`.
+Escrito em 03/12/2026 para continuar o trabalho em outra máquina; atualizado em 04/12/2026 com a Evolution
+instalada e testada no PC de casa. Leia também `CLAUDE.md` e `README.md`.
 Responda sempre em **português do Brasil**.
 
 ## Onde estamos
@@ -9,11 +10,40 @@ Responda sempre em **português do Brasil**.
 |---|---|
 | Supabase | Todas as migrações rodadas (incluindo `..._uso_ia.sql`). "Confirm email" está **desligado** (ligar antes de clientes reais). |
 | Claude (Anthropic) | Chave criada e funcionando. Modelo padrão `claude-haiku-5-5`. Custo por empresa em `/admin` (precisa `ADMIN_EMAILS`). |
-| Vercel | No ar em **https://iris-atende.vercel.app**. Variáveis cadastradas: Supabase, Anthropic, `APP_URL`, `CHAVE_CRIPTOGRAFIA`, `CRON_SECRET`, `ADMIN_EMAILS`. **Faltam** `EVOLUTION_URL`, `EVOLUTION_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. |
+| Vercel | No ar em **https://iris-atende.vercel.app**. Variáveis cadastradas: Supabase, Anthropic, `APP_URL`, `CHAVE_CRIPTOGRAFIA`, `CRON_SECRET`, `ADMIN_EMAILS`, `EVOLUTION_URL`, `EVOLUTION_API_KEY`. **Faltam** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. |
 | Varredura | `pg_cron` agendado no Supabase (job `iris-varrer`, a cada minuto) chamando `/api/worker/varrer`. Conferir com `select status_code, content from net._http_response order by created desc limit 5;` (esperado 200). |
 | Painel | Cadastro, empresa, serviços, Mapa do atendimento (`/painel/fluxo`) e Testar a IA funcionando. O simulador **não grava** agendamento (é proposital). |
-| WhatsApp | **Ainda não instalado.** É o próximo passo. |
-| Google Agenda | Ainda não configurado. |
+| WhatsApp | **Funcionando** (04/12/2026): Evolution v2.3.8 no PC de casa, conectada por QR Code; um cliente real marcou um corte pelo WhatsApp de ponta a ponta. Detalhes em "Como ficou a instalação". |
+| Google Agenda | Ainda não configurado. É o próximo passo. |
+
+## Como ficou a instalação (04/12/2026)
+
+- Pasta `C:\evolution\` (fora do repositório): `docker-compose.yml` + `.env`. Dois containers:
+  `evolution_api` (`evoapicloud/evolution-api:v2.3.8`, só em `127.0.0.1:8080`) e `evolution_tunel`
+  (`cloudflare/cloudflared:2026.11.1`, túnel rápido para `http://api:8080`). Não precisa instalar o cloudflared no Windows.
+- Docker Desktop instalado por usuário (WSL 2). Foi preciso rodar `wsl --install --no-distribution` como administrador e reiniciar.
+  O `docker.exe` fica em `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` (pode não estar no PATH de shells antigos).
+- Banco: Session pooler do Supabase com `?schema=evolution`; 57 migrações da Evolution aplicadas. A sessão do WhatsApp
+  sobrevive a reiniciar o container.
+- `CORS_ORIGIN=*`: a Vercel chama do servidor sem cabeçalho `Origin`, e com uma lista fechada a Evolution responde
+  "Not allowed by CORS". Quem protege é a API key (sem ela: 401).
+- Endereço do túnel: `docker compose logs tunel | findstr trycloudflare` (na pasta `C:\evolution`). Ele muda quando o
+  container do túnel reinicia: atualizar `SERVER_URL` no `.env`, `EVOLUTION_URL` na Vercel e fazer Redeploy.
+- Armadilhas que aconteceram: senha do banco com `@` precisa ir codificada (`%40`) na URI, e os colchetes de
+  `[YOUR-PASSWORD]` também devem ser apagados.
+
+### Formato real do webhook (conferido nos logs)
+
+- `messages.upsert` chega com `key.remoteJid` em `<número>@s.whatsapp.net`, `key.remoteJidAlt` preenchido e
+  `key.addressingMode: 'lid'`. O `lerWebhookEvolution` já trata isso.
+- `messageType` visto: `conversation`, `stickerMessage`, `imageMessage`, `videoMessage`. Vídeo/figurinha caem na resposta
+  de "mídia não suportada", como previsto.
+- Nenhum grupo nem `status@broadcast` apareceu no período do teste.
+
+### Atenção: número pessoal conectado
+
+No teste o WhatsApp conectado foi o **número pessoal** do usuário, então a IA atende qualquer pessoa que mandar
+mensagem para ele (no teste chegaram mensagens de 3 conversas diferentes). Para uso real, conectar um número só da empresa.
 
 ## Por que no PC de casa
 
@@ -56,7 +86,6 @@ Quando o túnel mudar de endereço: atualizar `SERVER_URL` da Evolution, `EVOLUT
 - Supabase → Authentication → URL Configuration: Site URL `https://iris-atende.vercel.app` e redirect
   `https://iris-atende.vercel.app/**` (confirmar se o usuário já fez).
 - Religar "Confirm email" no Supabase antes de clientes reais.
-- README ainda diz 79 testes; hoje são 84.
 
 ## Regras que valem sempre
 

@@ -38,7 +38,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Auth, RLS) · Claude (`@anthropic
 ```bash
 npm install
 cp .env.example .env.local   # preencha
-npm test                     # 79 testes (banco em memória, não precisa de Supabase)
+npm test                     # 84 testes (banco em memória, não precisa de Supabase)
 npm run dev
 ```
 

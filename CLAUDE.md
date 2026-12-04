@@ -39,5 +39,6 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 ## Não verificado ainda
 
 Supabase, Anthropic (Haiku 5.5), Vercel (https://iris-atende.vercel.app) e pg_cron já rodaram de verdade.
-Falta conferir com a Evolution instalada: endpoints, formato do webhook `messages.upsert` (inclusive `@lid`) e o
-fluxo completo pelo WhatsApp; e o OAuth do Google. Estado atual e próximo passo: `docs/PASSAGEM-EVOLUTION-LOCAL.md`.
+Evolution API v2.3.8 conferida em 04/12/2026 (PC de casa + túnel Cloudflare): criação da instância, QR Code, webhook
+`messages.upsert` (formato com `addressingMode: 'lid'`) e agendamento real pelo WhatsApp de ponta a ponta.
+Falta: OAuth do Google. Estado atual e próximo passo: `docs/PASSAGEM-EVOLUTION-LOCAL.md`.

@@ -9,6 +9,8 @@ uma pessoa vira **alerta no painel**.
 > Em produção em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de ponta a ponta com WhatsApp real
 > (Evolution API) e Google Agenda.
 
+![Testar a IA: a resposta e a classificação em JSON da mensagem "fui cobrado duas vezes"](docs/img/simulador.png)
+
 ![Mapa do atendimento: o fluxo da conversa, com blocos editáveis pela empresa](docs/img/fluxo.png)
 
 | Início (primeiros passos) | Conversas (IA ou atendente) |
@@ -18,6 +20,8 @@ uma pessoa vira **alerta no painel**.
 | ![Agenda](docs/img/agenda.png) | ![Serviços](docs/img/servicos.png) |
 | **Profissionais e horários** | **Tela da equipe (TV/PC da recepção)** |
 | ![Profissionais](docs/img/profissionais.png) | ![Equipe](docs/img/equipe.png) |
+| **Alertas e assuntos (por prioridade)** | |
+| ![Alertas](docs/img/alertas.png) | |
 
 *Prints do sistema em uso; nomes e telefones de clientes foram tarjados.*
 

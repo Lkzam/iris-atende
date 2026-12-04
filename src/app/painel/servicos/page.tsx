@@ -1,7 +1,9 @@
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { formatarPreco } from "@/lib/atendimento/formatos";
+import { BotaoExcluir } from "./BotaoExcluir";
 
 const esquema = z.object({
   nome: z.string().trim().min(1).max(120),
@@ -52,10 +54,42 @@ async function alternarAtivo(form: FormData) {
   revalidatePath("/painel/servicos");
 }
 
-export default async function Servicos() {
+/**
+ * Apaga o serviço. Se ele já tem agendamento (mesmo antigo), o banco não deixa apagar para não perder o histórico:
+ * aí ele é só desativado e vai para "Desativados".
+ */
+async function excluir(form: FormData) {
+  "use server";
   const s = await exigirEmpresa();
   const sb = await supabaseUsuario();
-  const { data: servicos } = await sb.from("servicos").select("*").eq("empresa_id", s.empresaId).order("nome");
+  const id = String(form.get("id"));
+  const { error } = await sb.from("servicos").delete().eq("empresa_id", s.empresaId).eq("id", id);
+  if (error?.code === "23503") {
+    await sb.from("servicos").update({ ativo: false }).eq("empresa_id", s.empresaId).eq("id", id);
+    revalidatePath("/painel/servicos");
+    redirect("/painel/servicos?aviso=em_uso");
+  }
+  if (error) throw error;
+  revalidatePath("/painel/servicos");
+  redirect("/painel/servicos?aviso=excluido");
+}
+
+const AVISOS: Record<string, { classe: string; texto: string }> = {
+  excluido: { classe: "ok", texto: "Serviço excluído." },
+  em_uso: {
+    classe: "",
+    texto: "Esse serviço já tem agendamentos no histórico, então não pode ser apagado. Ele foi desativado e guardado em Desativados.",
+  },
+};
+
+export default async function Servicos({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+  const s = await exigirEmpresa();
+  const sb = await supabaseUsuario();
+  const { aviso } = await searchParams;
+  const { data: todos } = await sb.from("servicos").select("*").eq("empresa_id", s.empresaId).order("nome");
+  const servicos = (todos ?? []).filter((sv) => sv.ativo);
+  const desativados = (todos ?? []).filter((sv) => !sv.ativo);
+  const msg = aviso ? AVISOS[aviso] : undefined;
 
   return (
     <>
@@ -63,38 +97,81 @@ export default async function Servicos() {
         <h1>Serviços e preços</h1>
         <p className="sutil">A IA só informa o que está aqui. Serviço desativado some do atendimento.</p>
       </div>
+      {msg && <div className={`aviso ${msg.classe}`}>{msg.texto}</div>}
       <section className="cartao">
-        <table>
-          <thead>
-            <tr>
-              <th>Serviço</th>
-              <th>Duração</th>
-              <th>Preço</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {(servicos ?? []).map((sv) => (
-              <tr key={sv.id}>
-                <td>
-                  {sv.nome} {!sv.ativo && <span className="selo">desativado</span>}
-                  {sv.descricao && <div className="sutil">{sv.descricao}</div>}
-                </td>
-                <td>{sv.duracao_min} min</td>
-                <td>{formatarPreco(sv.tipo_preco, sv.preco_centavos)}</td>
-                <td>
-                  <form action={alternarAtivo}>
-                    <input type="hidden" name="id" value={sv.id} />
-                    <input type="hidden" name="ativo" value={String(!sv.ativo)} />
-                    <button className="secundario" type="submit">
-                      {sv.ativo ? "Desativar" : "Ativar"}
-                    </button>
-                  </form>
-                </td>
+        {servicos.length === 0 ? (
+          <p className="sutil">Nenhum serviço ativo. Adicione abaixo.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Serviço</th>
+                <th>Duração</th>
+                <th>Preço</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {servicos.map((sv) => (
+                <tr key={sv.id}>
+                  <td>
+                    {sv.nome}
+                    {sv.descricao && <div className="sutil">{sv.descricao}</div>}
+                  </td>
+                  <td>{sv.duracao_min} min</td>
+                  <td>{formatarPreco(sv.tipo_preco, sv.preco_centavos)}</td>
+                  <td className="acoes-celula">
+                    <div className="acoes">
+                      <form action={alternarAtivo}>
+                        <input type="hidden" name="id" value={sv.id} />
+                        <input type="hidden" name="ativo" value="false" />
+                        <button className="secundario" type="submit">
+                          Desativar
+                        </button>
+                      </form>
+                      <form action={excluir}>
+                        <input type="hidden" name="id" value={sv.id} />
+                        <BotaoExcluir nome={sv.nome} />
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {desativados.length > 0 && (
+          <details className="desativados">
+            <summary>Desativados ({desativados.length})</summary>
+            <p className="sutil">A IA não oferece estes serviços. Os que já têm agendamento ficam guardados para o histórico.</p>
+            <table>
+              <tbody>
+                {desativados.map((sv) => (
+                  <tr key={sv.id}>
+                    <td className="sutil">{sv.nome}</td>
+                    <td className="sutil">{sv.duracao_min} min</td>
+                    <td className="acoes-celula">
+                      <div className="acoes">
+                        <form action={alternarAtivo}>
+                          <input type="hidden" name="id" value={sv.id} />
+                          <input type="hidden" name="ativo" value="true" />
+                          <button className="secundario" type="submit">
+                            Reativar
+                          </button>
+                        </form>
+                        <form action={excluir}>
+                          <input type="hidden" name="id" value={sv.id} />
+                          <BotaoExcluir nome={sv.nome} />
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
       </section>
       <section className="cartao">
         <h2>Adicionar serviço</h2>

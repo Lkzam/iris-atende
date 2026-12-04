@@ -146,3 +146,33 @@ describe("gasto de IA (uso_ia)", () => {
     expect(rows.find((r) => r.empresa_id === a.empresa)?.respostas).toBeGreaterThan(0);
   });
 });
+
+describe("excluir serviço pelo painel", () => {
+  it("serviço sem agendamento é apagado (e sai dos profissionais)", async () => {
+    const { rows } = await db.query<{ id: string }>(
+      "insert into servicos (empresa_id, nome, duracao_min, preco_centavos) values ($1, 'Errado', 30, 100) returning id",
+      [a.empresa],
+    );
+    const id = rows[0].id;
+    await db.query("insert into profissional_servicos (empresa_id, profissional_id, servico_id) values ($1, $2, $3)", [a.empresa, a.profissional, id]);
+    await comoUsuario(db, a.usuario, () => db.query("delete from servicos where id = $1", [id]));
+    expect((await db.query("select 1 from servicos where id = $1", [id])).rows).toHaveLength(0);
+    expect((await db.query("select 1 from profissional_servicos where servico_id = $1", [id])).rows).toHaveLength(0);
+  });
+
+  it("serviço com agendamento no histórico não pode ser apagado", async () => {
+    await db.query("select public.criar_agendamento($1, $2, $3, $4, $5, '2027-03-01T13:00Z', '2027-03-01T14:00Z', 'x-excluir')", [
+      a.empresa, a.profissional, a.servico, a.cliente, a.conversa,
+    ]);
+    await comoUsuario(db, a.usuario, () => falha(db.query("delete from servicos where id = $1", [a.servico])));
+  });
+
+  it("empresa B não apaga serviço da empresa A", async () => {
+    const { rows } = await db.query<{ id: string }>(
+      "insert into servicos (empresa_id, nome, duracao_min, preco_centavos) values ($1, 'Alheio', 30, 100) returning id",
+      [a.empresa],
+    );
+    await comoUsuario(db, b.usuario, () => db.query("delete from servicos where id = $1", [rows[0].id]));
+    expect((await db.query("select 1 from servicos where id = $1", [rows[0].id])).rows).toHaveLength(1);
+  });
+});

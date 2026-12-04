@@ -97,5 +97,6 @@ export function promptDoMomento(c: ContextoConversa, agora: Date, primeiraRespos
     .join("\n");
 }
 
-export const AVISO_AUTOMACAO =
-  "Você está falando com o atendimento automático. Para falar com uma pessoa da equipe, é só pedir.";
+// LGPD: o cliente precisa saber que é automatizado. Não oferece atendente aqui de propósito: quem decide
+// passar para a equipe é a IA (regra 8), senão todo cliente pede uma pessoa logo de cara.
+export const AVISO_AUTOMACAO = "Você está falando com o atendimento automático.";

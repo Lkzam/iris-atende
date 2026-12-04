@@ -10,11 +10,11 @@ Responda sempre em **português do Brasil**.
 |---|---|
 | Supabase | Todas as migrações rodadas (incluindo `..._uso_ia.sql`). "Confirm email" está **desligado** (ligar antes de clientes reais). |
 | Claude (Anthropic) | Chave criada e funcionando. Modelo padrão `claude-haiku-5-5`. Custo por empresa em `/admin` (precisa `ADMIN_EMAILS`). |
-| Vercel | No ar em **https://iris-atende.vercel.app**. Variáveis cadastradas: Supabase, Anthropic, `APP_URL`, `CHAVE_CRIPTOGRAFIA`, `CRON_SECRET`, `ADMIN_EMAILS`, `EVOLUTION_URL`, `EVOLUTION_API_KEY`. **Faltam** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. |
+| Vercel | No ar em **https://iris-atende.vercel.app**. Variáveis cadastradas: Supabase, Anthropic, `APP_URL`, `CHAVE_CRIPTOGRAFIA`, `CRON_SECRET`, `ADMIN_EMAILS`, `EVOLUTION_URL`, `EVOLUTION_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. |
 | Varredura | `pg_cron` agendado no Supabase (job `iris-varrer`, a cada minuto) chamando `/api/worker/varrer`. Conferir com `select status_code, content from net._http_response order by created desc limit 5;` (esperado 200). |
 | Painel | Cadastro, empresa, serviços, Mapa do atendimento (`/painel/fluxo`) e Testar a IA funcionando. O simulador **não grava** agendamento (é proposital). |
 | WhatsApp | **Funcionando** (04/12/2026): Evolution v2.3.8 no PC de casa, conectada por QR Code; um cliente real marcou um corte pelo WhatsApp de ponta a ponta. Detalhes em "Como ficou a instalação". |
-| Google Agenda | Ainda não configurado. É o próximo passo. |
+| Google Agenda | **Funcionando** (04/12/2026): projeto no Google Cloud criado uma vez para a plataforma; cada empresa só clica em "Conectar Google Agenda". App em **modo de teste**: só e-mails cadastrados em Usuários de teste e acesso expira a cada 7 dias. Antes do 1º cliente real: Google Auth Platform → Público-alvo → **Publicar app** (sem verificação: aviso "app não verificado", até 100 usuários, sem expirar em 7 dias). Verificação completa depois, com domínio próprio. |
 
 ## Como ficou a instalação (04/12/2026)
 

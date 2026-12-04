@@ -19,6 +19,7 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 - **Fila sem serviço extra**: webhook grava → `after()` processa; `/api/worker/varrer` (Bearer `CRON_SECRET`, a cada minuto via pg_cron) refaz o que ficou.
 - **Google**: painel é a fonte da verdade; eventos do sistema têm id `iris<uuid>`; eventos manuais só bloqueiam horário.
 - **LGPD**: aviso de atendimento automatizado na 1ª resposta; não coletar dados de saúde.
+  O aviso (`AVISO_AUTOMACAO`) não oferece atendente de propósito (decisão do usuário): quem decide passar para a equipe é a IA.
 - **Simulador** (canal `tipo = 'simulador'`): IA real, sem gravar nem enviar nada.
 - **Fluxo editável pela empresa** (`config_ia`: pedir_nome, ia_pode_remarcar, ia_pode_cancelar, antecedencia_alteracao_horas):
   aplicado no código (`src/lib/atendimento/regras.ts`) e descrito no prompt.
@@ -41,4 +42,5 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 Supabase, Anthropic (Haiku 5.5), Vercel (https://iris-atende.vercel.app) e pg_cron já rodaram de verdade.
 Evolution API v2.3.8 conferida em 04/12/2026 (PC de casa + túnel Cloudflare): criação da instância, QR Code, webhook
 `messages.upsert` (formato com `addressingMode: 'lid'`) e agendamento real pelo WhatsApp de ponta a ponta.
-Falta: OAuth do Google. Estado atual e próximo passo: `docs/PASSAGEM-EVOLUTION-LOCAL.md`.
+OAuth do Google conferido em 04/12/2026 (app em modo de teste): conexão no painel e evento criado no Google Agenda.
+Antes de clientes reais: publicar o app no Google (ver `docs/PASSAGEM-EVOLUTION-LOCAL.md`).

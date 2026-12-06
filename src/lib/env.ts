@@ -19,6 +19,9 @@ const esquema = {
   ADMIN_EMAILS: z.string().default(""),
   // Cotação usada só para mostrar o gasto em reais (estimativa).
   COTACAO_DOLAR: z.coerce.number().positive().default(5.5),
+  // Quem responde pelo serviço nas páginas públicas /privacidade e /termos (exigidas pelo Google para verificar o app).
+  LEGAL_RESPONSAVEL: z.string().default(""),
+  LEGAL_EMAIL: z.string().default(""),
   DEBOUNCE_SEGUNDOS: z.coerce.number().int().min(0).max(30).default(8),
 } as const;
 

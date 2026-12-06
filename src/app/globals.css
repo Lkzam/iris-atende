@@ -316,3 +316,21 @@ pre.json {
   margin: 8px 0 0; padding: 12px 14px; border-radius: var(--raio-p); background: var(--rebaixo); border: 1px solid var(--linha);
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.86rem; overflow-x: auto; white-space: pre;
 }
+
+/* Páginas públicas: início, privacidade e termos. */
+.publico { min-height: 100vh; display: flex; flex-direction: column; }
+.publico-topo {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 18px clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--linha); background: var(--superficie);
+}
+.publico-topo a:first-child { color: var(--texto); text-decoration: none; }
+.documento { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 24px) 56px; }
+.documento h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); margin-bottom: 10px; text-wrap: balance; }
+.documento h2 { margin-top: 32px; margin-bottom: 8px; }
+.documento p, .documento li { line-height: 1.65; }
+.documento p { margin-bottom: 12px; }
+.documento ul { padding-left: 20px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.documento .destaque { font-size: 1.1rem; color: var(--texto-2); margin: 8px 0 20px; }
+.documento .botao { margin-top: 12px; }
+.rodape-publico { padding: 20px; text-align: center; border-top: 1px solid var(--linha); }
+.rodape-centro { margin-top: 16px; text-align: center; }

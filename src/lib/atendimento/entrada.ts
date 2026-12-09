@@ -1,90 +1,134 @@
-import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import type { EventoWhatsApp } from "@/lib/whatsapp/evolution";
-import type { Canal } from "./envio";
+// Cliente da Evolution API (WhatsApp por QR Code) e leitura do webhook.
+// Não importa env: recebe a configuração, para ser testável.
 
-export const PAUSA_QUANDO_ATENDENTE_RESPONDE_HORAS = 12;
-
-type Mensagem = Extract<EventoWhatsApp, { tipo: "mensagem" }>;
-
-export type ResultadoEntrada =
-  | { acao: "processar"; conversaId: string }
-  | { acao: "nada"; motivo: string };
-
-async function obterCliente(sb: SupabaseClient, empresaId: string, telefone: string, nome: string | null, criar: boolean) {
-  const busca = () => sb.from("clientes").select("id, nome").eq("empresa_id", empresaId).eq("telefone", telefone).maybeSingle();
-  let { data } = await busca();
-  if (!data && criar) {
-    const { error } = await sb.from("clientes").insert({ empresa_id: empresaId, telefone, nome });
-    if (error && error.code !== "23505") throw error; // 23505: outra requisição criou junto
-    ({ data } = await busca());
-  } else if (data && !data.nome && nome) {
-    await sb.from("clientes").update({ nome }).eq("id", data.id);
-  }
-  return data;
+export interface ConfigEvolution {
+  url: string;
+  apiKey: string;
 }
 
-export async function obterConversa(sb: SupabaseClient, canal: Canal, clienteId: string) {
-  const busca = () =>
-    sb.from("conversas").select("id").eq("canal_id", canal.id).eq("cliente_id", clienteId).maybeSingle();
-  let { data } = await busca();
-  if (!data) {
-    const { error } = await sb.from("conversas").insert({ empresa_id: canal.empresa_id, canal_id: canal.id, cliente_id: clienteId });
-    if (error && error.code !== "23505") throw error;
-    ({ data } = await busca());
-  }
-  return data!.id as string;
+export type EventoWhatsApp =
+  | {
+      tipo: "mensagem";
+      instancia: string;
+      waMessageId: string;
+      telefone: string;
+      nome: string | null;
+      texto: string;
+      deMim: boolean; // enviada pelo próprio número da empresa (celular ou API)
+      suportada: boolean; // false = áudio, foto, figurinha... (texto vira um aviso para o agente)
+    }
+  | { tipo: "conexao"; instancia: string; estado: "conectado" | "desconectado" | "conectando"; numero: string | null }
+  | { tipo: "ignorar"; motivo: string };
+
+const DESCRICAO_MIDIA: Record<string, string> = {
+  audioMessage: "[o cliente enviou um áudio]",
+  pttMessage: "[o cliente enviou um áudio]",
+  imageMessage: "[o cliente enviou uma imagem]",
+  videoMessage: "[o cliente enviou um vídeo]",
+  documentMessage: "[o cliente enviou um documento]",
+  stickerMessage: "[o cliente enviou uma figurinha]",
+  locationMessage: "[o cliente enviou uma localização]",
+  contactMessage: "[o cliente enviou um contato]",
+};
+
+export function apenasDigitos(valor: string): string {
+  return valor.replace(/\D/g, "");
 }
 
-/**
- * Grava a mensagem que chegou. A empresa vem do CANAL (resolvido pelo segredo da URL do webhook),
- * nunca de algo escrito pelo cliente.
- */
-export async function registrarMensagem(canal: Canal, m: Mensagem, sb: SupabaseClient = supabaseAdmin()): Promise<ResultadoEntrada> {
-  if (canal.numero && m.telefone === canal.numero) return { acao: "nada", motivo: "mensagem para o próprio número" };
+function telefoneDoJid(jid: string): string | null {
+  // Só conversa individual: grupo, status, canal e broadcast não são atendimento.
+  if (!/@(s\.whatsapp\.net|c\.us)$/.test(jid)) return null;
+  const digitos = apenasDigitos(jid.split("@")[0].split(":")[0]);
+  return digitos.length >= 8 && digitos.length <= 15 ? digitos : null;
+}
 
-  // Mensagem enviada pelo número da empresa: eco do que o sistema mandou ou o atendente respondendo pelo celular.
-  if (m.deMim) {
-    const cliente = await obterCliente(sb, canal.empresa_id, m.telefone, null, false);
-    if (!cliente) return { acao: "nada", motivo: "conversa pessoal (não é cliente)" };
-    const conversaId = await obterConversa(sb, canal, cliente.id);
-    const saidas = () => sb.from("mensagens").select("id").eq("conversa_id", conversaId).eq("direcao", "saida").limit(1);
-    const [porId, porTexto] = await Promise.all([
-      saidas().eq("wa_message_id", m.waMessageId),
-      saidas().eq("texto", m.texto).gte("criado_em", new Date(Date.now() - 120_000).toISOString()),
-    ]);
-    if (porId.data?.length || porTexto.data?.length) return { acao: "nada", motivo: "eco de mensagem do sistema" };
-    const { error } = await sb.from("mensagens").insert({
-      empresa_id: canal.empresa_id,
-      conversa_id: conversaId,
-      canal_id: canal.id,
-      direcao: "saida",
-      autor: "humano",
-      texto: m.texto,
-      wa_message_id: m.waMessageId,
-      status: "enviada",
-    });
-    if (error && error.code !== "23505") throw error;
-    const pausa = new Date(Date.now() + PAUSA_QUANDO_ATENDENTE_RESPONDE_HORAS * 3_600_000).toISOString();
-    await sb.from("conversas").update({ pausada_ate: pausa, ultima_mensagem_em: new Date().toISOString() }).eq("id", conversaId);
-    return { acao: "nada", motivo: "atendente respondeu pelo celular; IA pausada" };
+/** Converte o corpo do webhook da Evolution (v2) num evento simples. */
+export function lerWebhookEvolution(corpo: unknown): EventoWhatsApp {
+  if (!corpo || typeof corpo !== "object") return { tipo: "ignorar", motivo: "corpo vazio" };
+  const b = corpo as Record<string, unknown>;
+  const evento = String(b.event ?? "").toLowerCase().replace(/_/g, ".");
+  const instancia = String(b.instance ?? "");
+  if (!instancia) return { tipo: "ignorar", motivo: "sem instância" };
+
+  if (evento === "connection.update") {
+    const d = (b.data ?? {}) as Record<string, unknown>;
+    const estado = String(d.state ?? "");
+    const numero = typeof d.wuid === "string" ? apenasDigitos(d.wuid.split("@")[0]) : null;
+    return {
+      tipo: "conexao",
+      instancia,
+      estado: estado === "open" ? "conectado" : estado === "connecting" ? "conectando" : "desconectado",
+      numero,
+    };
   }
 
-  const cliente = await obterCliente(sb, canal.empresa_id, m.telefone, m.nome, true);
-  const conversaId = await obterConversa(sb, canal, cliente!.id);
-  const { error } = await sb.from("mensagens").insert({
-    empresa_id: canal.empresa_id,
-    conversa_id: conversaId,
-    canal_id: canal.id,
-    direcao: "entrada",
-    autor: "cliente",
-    texto: m.texto,
-    wa_message_id: m.waMessageId,
-    status: "pendente",
+  if (evento !== "messages.upsert") return { tipo: "ignorar", motivo: `evento ${evento}` };
+
+  const bruto = Array.isArray(b.data) ? b.data[0] : b.data;
+  if (!bruto || typeof bruto !== "object") return { tipo: "ignorar", motivo: "sem dados" };
+  const d = bruto as {
+    key?: { remoteJid?: string; remoteJidAlt?: string; senderPn?: string; fromMe?: boolean; id?: string };
+    pushName?: string;
+    message?: Record<string, unknown>;
+    messageType?: string;
+  };
+  const chave = d.key ?? {};
+  if (!chave.id) return { tipo: "ignorar", motivo: "sem id" };
+
+  // WhatsApp novo pode mandar @lid (identificador sem número); o número real vem em remoteJidAlt/senderPn.
+  let jid = String(chave.remoteJid ?? "");
+  if (jid.endsWith("@lid")) jid = String(chave.remoteJidAlt ?? chave.senderPn ?? "");
+  const telefone = telefoneDoJid(jid);
+  if (!telefone) return { tipo: "ignorar", motivo: "não é conversa individual" };
+
+  const msg = d.message ?? {};
+  const extendido = msg.extendedTextMessage as { text?: string } | undefined;
+  let texto = typeof msg.conversation === "string" ? msg.conversation : (extendido?.text ?? "");
+  let suportada = true;
+  if (!texto) {
+    const tipoMidia = d.messageType ?? Object.keys(msg).find((k) => k in DESCRICAO_MIDIA) ?? "";
+    const legenda = (msg[tipoMidia] as { caption?: string } | undefined)?.caption;
+    if (legenda) {
+      texto = legenda;
+    } else if (DESCRICAO_MIDIA[tipoMidia]) {
+      texto = DESCRICAO_MIDIA[tipoMidia];
+      suportada = false;
+    } else if (msg.reactionMessage || msg.protocolMessage || tipoMidia === "reactionMessage") {
+      return { tipo: "ignorar", motivo: "reação ou mensagem de protocolo" };
+    } else {
+      texto = "[o cliente enviou uma mensagem que não é texto]";
+      suportada = false;
+    }
+  }
+
+  return {
+    tipo: "mensagem",
+    instancia,
+    waMessageId: chave.id,
+    telefone,
+    nome: d.pushName?.trim() || null,
+    texto: texto.trim().slice(0, 4000),
+    deMim: Boolean(chave.fromMe),
+    suportada,
+  };
+}
+
+async function chamar<T>(cfg: ConfigEvolution, metodo: string, caminho: string, corpo?: unknown): Promise<T> {
+  const resposta = await fetch(`${cfg.url.replace(/\/+$/, "")}${caminho}`, {
+    method: metodo,
+    headers: { apikey: cfg.apiKey, "Content-Type": "application/json" },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    signal: AbortSignal.timeout(15_000),
   });
-  if (error?.code === "23505") return { acao: "nada", motivo: "mensagem repetida" }; // deduplicação pelo ID do WhatsApp
-  if (error) throw error;
-  await sb.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversaId);
-  return { acao: "processar", conversaId };
+  const texto = await resposta.text();
+  if (!resposta.ok) throw new Error(`Evolution ${metodo} ${caminho}: HTTP ${resposta.status} ${texto.slice(0, 300)}`);
+  return (texto ? JSON.parse(texto) : {}) as T;
 }
+
+/** Envia texto. Devolve o ID da mensagem no WhatsApp (para reconhecer o eco no webhook). */
+export async function enviarTexto(cfg: ConfigEvolution, instancia: string, telefone: string, texto: string) {
+  const r = await chamar<{ key?: { id?: string } }>(cfg, "POST", `/message/sendText/${encodeURIComponent(instancia)}`, {
+    number: apenasDigitos(telefone),
+    text: texto,
+  });
+  return { waMessageId: r.key?.id ?

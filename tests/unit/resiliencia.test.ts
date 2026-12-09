@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { APIConnectionError, APIConnectionTimeoutError, APIError, RateLimitError } from "@anthropic-ai/sdk";
-import { atrasoEmMinutos, ehFalhaDaIa, proximaTentativa, resumoDoErro } from "@/lib/atendimento/resiliencia";
+import { atrasoEmMinutos, desistirDoReenvio, ehFalhaDaIa, proximaTentativa, resumoDoErro } from "@/lib/atendimento/resiliencia";
 
 const erroHttp = (status: number) => APIError.generate(status, { error: { message: "x" } }, "x", new Headers());
 
@@ -38,5 +38,14 @@ describe("espera entre tentativas", () => {
   it("resumo do erro curto e com o status", () => {
     expect(resumoDoErro(erroHttp(529))).toMatch(/^HTTP 529/);
     expect(resumoDoErro(new Error("a".repeat(1000)))).toHaveLength(300);
+  });
+});
+
+describe("fila de reenvio pelo WhatsApp", () => {
+  it("tenta por até 2 horas depois de a resposta ficar pronta; depois desiste e alerta", () => {
+    const criada = new Date("2026-12-09T10:46:00Z");
+    expect(desistirDoReenvio(criada, new Date("2026-12-09T10:47:00Z"))).toBe(false);
+    expect(desistirDoReenvio(criada, new Date("2026-12-09T12:45:00Z"))).toBe(false);
+    expect(desistirDoReenvio(criada, new Date("2026-12-09T12:47:00Z"))).toBe(true);
   });
 });

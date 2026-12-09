@@ -35,7 +35,19 @@ nesse PC (`ssh-keygen -t ed25519 -N "" -C "claude-pc-casa" -f ~/.ssh/vps_hosting
 usuário e peça para ele adicioná-la em `~/.ssh/authorized_keys` na VPS (ele entra com `ssh root@187.127.39.80` e a senha
 dele). Depois use `ssh -i ~/.ssh/vps_hostinger root@187.127.39.80`. **Nunca use senha** nem peça a senha no chat.
 
-## O que falta, em ordem
+## Feito em 09/12/2026 (Claude do PC de casa, chave SSH `~/.ssh/vps_hostinger` já autorizada)
+
+- Evolution do PC de casa desligada de vez (`docker compose down` em `C:\evolution`; o volume antigo ficou lá).
+- `.env` da VPS completo. **Atenção:** `DATABASE_CONNECTION_CLIENT_NAME` precisa ser `iris_evolution` (o mesmo do PC
+  de casa); com outro nome a Evolution não enxerga a instância que já existe no banco.
+- Evolution ligada na VPS com túnel rápido; `EVOLUTION_URL`/`EVOLUTION_API_KEY` trocadas na Vercel + Redeploy.
+- Parte das chaves do WhatsApp ficava no volume do PC de casa: depois da troca vieram muitos "Bad MAC" e o envio falhou.
+  O usuário reconectou pelo QR Code. Vários cliques em desconectar/gerar QR deixaram conexões duplicadas dentro da
+  Evolution ("stream errored out" com `conflict: replaced` em loop): **`docker compose restart api` resolveu**.
+- O endereço do túnel rápido muda se o container `tunel` reiniciar: aí trocar `SERVER_URL` e `EVOLUTION_URL` de novo.
+  Por isso o passo 7 (subdomínio) é o próximo importante.
+
+## O que falta, em ordem (passos 1 a 6 já feitos)
 
 1. **Usuário:** colar a URI do banco no `.env` da VPS (`nano /opt/evolution/.env`, trocar `COLE_AQUI`).
 2. **Usuário:** copiar a chave nova (`grep AUTHENTICATION_API_KEY /opt/evolution/.env`) para `EVOLUTION_API_KEY` na

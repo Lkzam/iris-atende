@@ -16,6 +16,7 @@ export type EventoWhatsApp =
       texto: string;
       deMim: boolean; // enviada pelo próprio número da empresa (celular ou API)
       suportada: boolean; // false = áudio, foto, figurinha... (texto vira um aviso para o agente)
+      enviadaEm: Date | null; // hora em que a mensagem foi escrita no WhatsApp (pode ser bem antes de chegar aqui)
     }
   | { tipo: "conexao"; instancia: string; estado: "conectado" | "desconectado" | "conectando"; numero: string | null }
   | { tipo: "ignorar"; motivo: string };
@@ -40,6 +41,18 @@ function telefoneDoJid(jid: string): string | null {
   if (!/@(s\.whatsapp\.net|c\.us)$/.test(jid)) return null;
   const digitos = apenasDigitos(jid.split("@")[0].split(":")[0]);
   return digitos.length >= 8 && digitos.length <= 15 ? digitos : null;
+}
+
+/** messageTimestamp do WhatsApp: segundos desde 1970 (número, texto ou {low, high} do protobuf). */
+function lerHorario(valor: unknown): Date | null {
+  let segundos: number | null = null;
+  if (typeof valor === "number") segundos = valor;
+  else if (typeof valor === "string" && /^\d+$/.test(valor)) segundos = Number(valor);
+  else if (valor && typeof valor === "object" && typeof (valor as { low?: unknown }).low === "number") {
+    segundos = (valor as { low: number }).low >>> 0;
+  }
+  // Abaixo de 2020 ou absurdo: trata como "sem horário".
+  return segundos && segundos > 1_577_836_800 && segundos < 10_000_000_000 ? new Date(segundos * 1000) : null;
 }
 
 /** Converte o corpo do webhook da Evolution (v2) num evento simples. */
@@ -71,6 +84,7 @@ export function lerWebhookEvolution(corpo: unknown): EventoWhatsApp {
     pushName?: string;
     message?: Record<string, unknown>;
     messageType?: string;
+    messageTimestamp?: unknown;
   };
   const chave = d.key ?? {};
   if (!chave.id) return { tipo: "ignorar", motivo: "sem id" };
@@ -110,6 +124,7 @@ export function lerWebhookEvolution(corpo: unknown): EventoWhatsApp {
     texto: texto.trim().slice(0, 4000),
     deMim: Boolean(chave.fromMe),
     suportada,
+    enviadaEm: lerHorario(d.messageTimestamp),
   };
 }
 

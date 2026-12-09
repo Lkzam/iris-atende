@@ -262,17 +262,22 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         try {
           const { waMessageId } = await enviarPeloCanal(canal, cliente.telefone, texto);
           await sb.from("mensagens").update({ status: "enviada", wa_message_id: waMessageId }).eq("id", saida!.id);
-          if (aviso) await sb.from("conversas").update({ aviso_automacao_enviado: true }).eq("id", conversaId);
         } catch (erro) {
+          // WhatsApp caiu ou está reconectando: a resposta já está pronta, então NÃO chama a IA de novo.
+          // Fica "pendente" na fila de reenvio (reenvio.ts), que tenta de novo com espera crescente.
+          const agora = new Date();
           await sb
             .from("mensagens")
-            .update({ status: "erro", erro: String((erro as Error).message).slice(0, 500) })
+            .update({
+              erro: String((erro as Error).message).slice(0, 500),
+              envio_tentativas: 1,
+              ultimo_envio_em: agora.toISOString(),
+              proximo_envio_em: proximaTentativa(1, agora).toISOString(),
+            })
             .eq("id", saida!.id);
-          // Não relança: a varredura chamaria a IA de novo (custo) e o canal provavelmente continua fora.
-          // Fica como erro no painel para a equipe responder.
-          await marcar("erro", "A resposta da IA não pôde ser enviada (WhatsApp desconectado?).");
-          return "sem_resposta";
         }
+        // O aviso vai junto do texto: enviado agora ou pela fila, não precisa repetir na próxima resposta.
+        if (aviso) await sb.from("conversas").update({ aviso_automacao_enviado: true }).eq("id", conversaId);
         resultado = "respondido";
       }
       await marcar("processada");

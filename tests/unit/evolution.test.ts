@@ -4,6 +4,21 @@ import { lerWebhookEvolution } from "@/lib/whatsapp/evolution";
 const mensagem = (data: object) => ({ event: "messages.upsert", instance: "salao-a", data });
 
 describe("webhook da Evolution", () => {
+  it("lê a hora em que a mensagem foi escrita (segundos, texto ou {low}); valor estranho vira null", () => {
+    const com = (messageTimestamp: unknown) =>
+      lerWebhookEvolution(
+        mensagem({ key: { remoteJid: "5511999998888@s.whatsapp.net", fromMe: false, id: "T" }, message: { conversation: "oi" }, messageTimestamp }),
+      );
+    const domingo = new Date("2026-12-06T22:49:00Z");
+    const s = domingo.getTime() / 1000;
+    expect(com(s)).toMatchObject({ tipo: "mensagem", enviadaEm: domingo });
+    expect(com(String(s))).toMatchObject({ enviadaEm: domingo });
+    expect(com({ low: s, high: 0 })).toMatchObject({ enviadaEm: domingo });
+    expect(com(undefined)).toMatchObject({ enviadaEm: null });
+    expect(com(12)).toMatchObject({ enviadaEm: null });
+    expect(com(s * 1000)).toMatchObject({ enviadaEm: null }); // milissegundos por engano
+  });
+
   it("lê mensagem de texto", () => {
     const e = lerWebhookEvolution(
       mensagem({

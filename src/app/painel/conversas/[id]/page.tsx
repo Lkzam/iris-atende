@@ -121,6 +121,7 @@ export default async function Conversa({ params }: { params: Promise<{ id: strin
                 {m.status === "erro" ? ` · não enviada${m.erro ? `: ${m.erro}` : ""}` : ""}
                 {m.status === "ignorada" ? " · IA não respondeu" : ""}
                 {m.status === "pendente" && m.autor === "cliente" ? " · aguardando resposta" : ""}
+                {m.status === "pendente" && m.autor === "ia" && m.erro ? " · ainda não chegou ao cliente: tentando enviar de novo" : ""}
               </span>
             </div>
           ))}

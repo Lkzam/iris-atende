@@ -37,6 +37,12 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   Mudou o prompt do classificador? Suba `VERSAO_CLASSIFICADOR` e rode `npm run eval` (50 casos em `evals/`).
 - **IA fora do ar** (`src/lib/atendimento/resiliencia.ts`): mensagem fica pendente, conversa guarda `ia_falhas`/`ia_proxima_tentativa`
   (1, 2, 4, 8, 15 min), alerta "sistema" na 2ª falha, desculpas se atraso ≥ 5 min, vira erro só depois de 24 h.
+- **Mensagem atrasada** (`src/lib/atendimento/chegada.ts`): vale a hora em que foi escrita no WhatsApp (`messageTimestamp`).
+  Cliente escreveu há mais de 6 h (chega de uma vez depois de reconectar) → fica "ignorada" no painel, a IA não responde.
+  Resposta do atendente pelo celular pausa a IA por 12 h contadas da hora da resposta (cria o cliente se a pausa ainda vale).
+- **Fila de reenvio** (`src/lib/atendimento/reenvio.ts`): resposta da IA que não saiu pelo WhatsApp fica `pendente` com
+  `proximo_envio_em`; a varredura reenvia o mesmo texto (sem chamar a IA) por até 2 h, cancela se a equipe respondeu,
+  e depois disso vira erro + alerta "sistema".
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho
@@ -55,4 +61,4 @@ Evolution API v2.3.8 conferida em 04/12/2026 (PC de casa + túnel Cloudflare): c
 `messages.upsert` (formato com `addressingMode: 'lid'`) e agendamento real pelo WhatsApp de ponta a ponta.
 OAuth do Google conferido em 04/12/2026 (app em modo de teste): conexão no painel e evento criado no Google Agenda.
 Antes de clientes reais: publicar o app no Google (ver `docs/PASSAGEM-EVOLUTION-LOCAL.md`).
-Em andamento (09/12/2026): Evolution saindo do PC de casa para a VPS do OpinAi; estado e próximos passos em `docs/PASSAGEM-VPS.md`.
+Evolution na VPS do OpinAi desde 09/12/2026 (túnel rápido, falta o subdomínio); estado e próximos passos em `docs/PASSAGEM-VPS.md`.

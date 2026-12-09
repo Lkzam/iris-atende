@@ -60,5 +60,6 @@ Supabase, Anthropic (Haiku 5.5), Vercel (https://iris-atende.vercel.app) e pg_cr
 Evolution API v2.3.8 conferida em 04/12/2026 (PC de casa + túnel Cloudflare): criação da instância, QR Code, webhook
 `messages.upsert` (formato com `addressingMode: 'lid'`) e agendamento real pelo WhatsApp de ponta a ponta.
 OAuth do Google conferido em 04/12/2026 (app em modo de teste): conexão no painel e evento criado no Google Agenda.
-Antes de clientes reais: publicar o app no Google (ver `docs/PASSAGEM-EVOLUTION-LOCAL.md`).
-Evolution na VPS do OpinAi desde 09/12/2026 (túnel rápido, falta o subdomínio); estado e próximos passos em `docs/PASSAGEM-VPS.md`.
+Antes de clientes reais: publicar o app no Google.
+Evolution numa VPS desde 09/12/2026, atrás de Nginx + HTTPS. Infra, passagens entre máquinas e erros já enfrentados
+ficam nas notas do Obsidian (fora do repositório, que é público): `Obsidian Vault/Projetos/Iris Atende/`.

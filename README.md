@@ -208,7 +208,8 @@ npm run dev
 1. **Supabase**: crie o projeto e rode as migrações de `supabase/migrations/` **em ordem** (SQL Editor ou `supabase db push`).
    Em *Authentication → URL Configuration*, coloque a URL do app em *Site URL*.
 2. **Evolution API v2** numa máquina com Docker e HTTPS, com `AUTHENTICATION_API_KEY` forte (`EVOLUTION_URL`, `EVOLUTION_API_KEY`).
-   O app cria uma instância por empresa e configura o webhook sozinho. Guia: `docs/PASSAGEM-EVOLUTION-LOCAL.md`.
+   O app cria uma instância por empresa e configura o webhook sozinho. Use `CORS_ORIGIN=*` (a Vercel chama do servidor,
+   sem cabeçalho Origin; quem protege é a API key) e o mesmo `DATABASE_CONNECTION_CLIENT_NAME` se trocar de servidor.
 3. **Google Agenda (opcional)**: ative a Calendar API, crie o OAuth (*Aplicativo da Web*) com redirecionamento
    `https://SEU-APP/api/google/callback`. Em modo de teste o acesso expira em 7 dias: publique o app para clientes reais.
 4. **Vercel**: importe o repositório e cadastre as variáveis do `.env.example`.

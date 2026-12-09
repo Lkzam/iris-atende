@@ -8,6 +8,7 @@ import { criarInstancia, configurarWebhook, desconectar, estadoConexao, obterQrC
 import { contaGoogleDaEmpresa } from "@/lib/google/conta";
 import { listarCalendarios } from "@/lib/google/calendario";
 import { Atualizar } from "../Atualizar";
+import { BotaoEnviar } from "../BotaoEnviar";
 
 function urlWebhook(token: string) {
   return `${env("APP_URL").replace(/\/$/, "")}/api/webhooks/evolution/${token}`;
@@ -48,6 +49,10 @@ async function conectarWhatsApp() {
     await sb.from("canais").update({ webhook_token_hash: sha256(token), status: "aguardando_qr" }).eq("id", existente.id);
     await configurarWebhook(cfg, existente.instancia, urlWebhook(token));
   }
+  // Só aqui o QR é pedido com a conexão fechada: é isso que abre uma conexão nova na Evolution.
+  // A tela, depois, só lê o QR enquanto a conexão está "conectando" (não abre outra).
+  const instancia = existente?.instancia ?? (await canalWhatsApp(s.empresaId))?.instancia;
+  if (instancia) await obterQrCode(cfg, instancia).catch((e) => console.error("[conexoes] qr", e));
   revalidatePath("/painel/conexoes");
 }
 
@@ -56,12 +61,18 @@ async function desconectarWhatsApp() {
   const s = await exigirEmpresa();
   const canal = await canalWhatsApp(s.empresaId);
   if (!canal) return;
+  const cfg = configEvolution();
   try {
-    await desconectar(configEvolution(), canal.instancia);
+    await desconectar(cfg, canal.instancia);
+    // Espera a Evolution confirmar (até ~8 s) antes de redesenhar a tela.
+    for (let i = 0; i < 8; i++) {
+      if ((await estadoConexao(cfg, canal.instancia)) === "desconectado") break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
   } catch (e) {
     console.error("[conexoes] logout", e);
   }
-  await supabaseAdmin().from("canais").update({ status: "desconectado" }).eq("id", canal.id);
+  await supabaseAdmin().from("canais").update({ status: "desconectado", numero: null }).eq("id", canal.id);
   revalidatePath("/painel/conexoes");
 }
 
@@ -101,7 +112,9 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
     try {
       estado = await estadoConexao(configEvolution(), canal.instancia);
       if (estado !== canal.status) await supabaseAdmin().from("canais").update({ status: estado }).eq("id", canal.id);
-      if (estado !== "conectado") qr = (await obterQrCode(configEvolution(), canal.instancia)).imagem;
+      // Só lê o QR de uma conexão que já está esperando a leitura. Com a conexão fechada, pedir o QR abriria
+      // outra conexão (era o que derrubava o "Desconectar" e duplicava conexões com a tela atualizando a cada 5 s).
+      if (estado === "conectando") qr = (await obterQrCode(configEvolution(), canal.instancia)).imagem;
     } catch (e) {
       // O detalhe (URL e resposta da Evolution) fica só no log do servidor, não na tela do cliente.
       console.error("[conexoes] evolution", e);
@@ -145,9 +158,9 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
               fica quieta nessa conversa por 12 horas.
             </p>
             <form action={desconectarWhatsApp}>
-              <button type="submit" className="perigo">
+              <BotaoEnviar className="perigo" pendente="Desconectando...">
                 Desconectar
-              </button>
+              </BotaoEnviar>
             </form>
           </>
         ) : (
@@ -162,12 +175,22 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
                 <img src={qr.startsWith("data:") ? qr : `data:image/png;base64,${qr}`} alt="QR Code do WhatsApp" width={264} height={264} />
                 <Atualizar segundos={5} />
               </div>
+            ) : estado === "conectando" ? (
+              <>
+                <p className="sutil">Preparando o QR Code...</p>
+                <Atualizar segundos={3} />
+              </>
             ) : (
-              <p className="sutil">Use um número de WhatsApp (de preferência WhatsApp Business) só da empresa.</p>
+              <p className="sutil">
+                Use um número de WhatsApp (de preferência WhatsApp Business) só da empresa.
+                {canal ? " O QR Code anterior expirou ou o WhatsApp foi desconectado: gere um novo." : ""}
+              </p>
             )}
-            <form action={conectarWhatsApp}>
-              <button type="submit">{canal ? "Gerar novo QR Code" : "Conectar WhatsApp"}</button>
-            </form>
+            {!qr && estado !== "conectando" && (
+              <form action={conectarWhatsApp}>
+                <BotaoEnviar pendente="Gerando QR Code...">{canal ? "Gerar QR Code" : "Conectar WhatsApp"}</BotaoEnviar>
+              </form>
+            )}
           </>
         )}
       </section>

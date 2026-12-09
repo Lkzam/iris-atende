@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { pagamentosDaAssinatura, STATUS_PAGO } from "./asaas";
 import { DIAS_POR_PAGAMENTO, situacaoDaAssinatura, type Situacao } from "./situacao";
+import { situacaoDoTeto, type SituacaoTeto } from "./teto";
 
 export interface AssinaturaDaEmpresa {
   situacao: Situacao;
@@ -75,4 +76,41 @@ export async function sincronizarPagamentos(empresaId: string): Promise<{ novos:
     }
   }
   return { novos, validade };
+}
+
+export interface TetoDaEmpresa extends SituacaoTeto {
+  /** Mês ('2026-12') em que a empresa já foi avisada de que bateu o teto. */
+  avisadoMes: string | null;
+}
+
+/**
+ * Gasto de IA do mês contra o teto (o da empresa ou o padrão). Isenta não tem teto.
+ * Erro de leitura ou migração 0009 não rodada → null, e quem chamou LIBERA (mesma regra da assinatura).
+ */
+export async function tetoDaEmpresa(empresaId: string): Promise<TetoDaEmpresa | null> {
+  const sb = supabaseAdmin();
+  const [{ data: a, error: e1 }, { data: cfg, error: e2 }, { data: gasto, error: e3 }] = await Promise.all([
+    sb.from("assinaturas").select("isenta, teto_ia_usd_mes, teto_avisado_mes").eq("empresa_id", empresaId).maybeSingle(),
+    sb.from("cobranca_config").select("teto_ia_usd_mes").maybeSingle(),
+    sb.rpc("gasto_ia_do_mes", { p_empresa: empresaId }),
+  ]);
+  if (e1 || e2 || e3 || !a || !cfg) {
+    const e = e1 ?? e2 ?? e3;
+    if (e) console.error("[teto]", e.message);
+    return null;
+  }
+  if (a.isenta) return null;
+  const teto = Number(a.teto_ia_usd_mes ?? cfg.teto_ia_usd_mes);
+  return { ...situacaoDoTeto(Number(gasto) || 0, teto), avisadoMes: a.teto_avisado_mes };
+}
+
+/** Marca que a empresa foi avisada do teto neste mês. true só para quem marcou primeiro (avisa uma vez). */
+export async function marcarAvisoDeTeto(empresaId: string, mes: string): Promise<boolean> {
+  const { data } = await supabaseAdmin()
+    .from("assinaturas")
+    .update({ teto_avisado_mes: mes })
+    .eq("empresa_id", empresaId)
+    .or(`teto_avisado_mes.is.null,teto_avisado_mes.neq.${mes}`)
+    .select("empresa_id");
+  return (data?.length ?? 0) > 0;
 }

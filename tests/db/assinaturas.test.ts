@@ -79,3 +79,30 @@ describe("assinaturas (migração 0008)", () => {
     await expect(pagar(b.empresa, "pay_x", 0)).rejects.toThrow();
   });
 });
+
+describe("teto de IA (migração 0009)", () => {
+  const gastar = (empresa: string, usd: number, quando = "now()") =>
+    db.query(
+      `insert into uso_ia (empresa_id, resposta_id, modelo, custo_usd, criado_em) values ($1, gen_random_uuid(), 'claude-haiku-5-5', $2, ${quando})`,
+      [empresa, usd],
+    );
+  const gasto = async (empresa: string) =>
+    Number((await db.query<{ g: string }>("select public.gasto_ia_do_mes($1) as g", [empresa])).rows[0].g);
+
+  it("padrão de US$ 12 e soma só o mês corrente", async () => {
+    const { rows } = await db.query<{ t: string }>("select teto_ia_usd_mes as t from cobranca_config");
+    expect(Number(rows[0].t)).toBe(12);
+    await gastar(b.empresa, 1.5);
+    await gastar(b.empresa, 2.25);
+    await gastar(b.empresa, 50, "now() - interval '40 days'"); // mês passado não conta
+    expect(await gasto(b.empresa)).toBeCloseTo(3.75);
+    expect(await gasto(a.empresa)).toBe(0);
+  });
+
+  it("o cliente não chama a função nem muda o próprio teto", async () => {
+    await expect(comoUsuario(db, b.usuario, () => gasto(b.empresa))).rejects.toThrow();
+    await expect(
+      comoUsuario(db, b.usuario, () => db.query("update assinaturas set teto_ia_usd_mes = 9999 where empresa_id = $1", [b.empresa])),
+    ).rejects.toThrow();
+  });
+});

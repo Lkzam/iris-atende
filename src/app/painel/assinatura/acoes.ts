@@ -5,7 +5,7 @@ import { z } from "zod";
 import { exigirEmpresa } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { temEnv } from "@/lib/env";
-import { criarAssinatura, criarCliente } from "@/lib/assinatura/asaas";
+import { cancelarAssinatura, criarAssinatura, criarCliente } from "@/lib/assinatura/asaas";
 import { sincronizarPagamentos } from "@/lib/assinatura/servidor";
 
 export interface EstadoAssinar {
@@ -73,4 +73,25 @@ export async function jaPaguei() {
   }
   revalidatePath("/painel", "layout");
   redirect(`/painel/assinatura?conferido=${r.novos > 0 ? "ok" : "nada"}`);
+}
+
+/** O próprio cliente cancela a cobrança recorrente. Os dias já pagos continuam valendo até o fim. */
+export async function cancelarMinhaAssinatura() {
+  const s = await exigirEmpresa();
+  const sb = supabaseAdmin();
+  const { data: a } = await sb.from("assinaturas").select("asaas_subscription_id").eq("empresa_id", s.empresaId).single();
+  if (!a?.asaas_subscription_id) redirect("/painel/assinatura");
+  try {
+    await cancelarAssinatura(a.asaas_subscription_id);
+  } catch (e) {
+    console.error("[assinatura] cancelar", e);
+    redirect("/painel/assinatura?cancelada=erro");
+  }
+  await sb
+    .from("assinaturas")
+    .update({ asaas_subscription_id: null, atualizado_em: new Date().toISOString() })
+    .eq("empresa_id", s.empresaId)
+    .eq("asaas_subscription_id", a.asaas_subscription_id);
+  revalidatePath("/painel", "layout");
+  redirect("/painel/assinatura?cancelada=1");
 }

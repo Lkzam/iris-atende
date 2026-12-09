@@ -1,5 +1,5 @@
 import { revalidatePath } from "next/cache";
-import { iaLiberadaParaEmpresa } from "@/lib/assinatura/servidor";
+import { iaLiberadaParaEmpresa, tetoDaEmpresa } from "@/lib/assinatura/servidor";
 import { exigirEmpresa } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { segredoAleatorio, sha256 } from "@/lib/cripto";
@@ -56,6 +56,7 @@ async function enviar(form: FormData) {
   if (!texto) return;
   if (await simuladorNoLimite(s.empresaId)) redirect("/painel/simulador?limite=1");
   if (!(await iaLiberadaParaEmpresa(s.empresaId))) redirect("/painel/assinatura");
+  if ((await tetoDaEmpresa(s.empresaId))?.estourado) redirect("/painel/simulador?teto=1");
   const sb = supabaseAdmin();
   const { canal, conversaId } = await conversaDeTeste(s.empresaId);
   await sb.from("mensagens").insert({
@@ -78,9 +79,9 @@ async function recomecar() {
   revalidatePath("/painel/simulador");
 }
 
-export default async function Simulador({ searchParams }: { searchParams: Promise<{ limite?: string }> }) {
+export default async function Simulador({ searchParams }: { searchParams: Promise<{ limite?: string; teto?: string }> }) {
   const s = await exigirEmpresa();
-  const { limite } = await searchParams;
+  const { limite, teto } = await searchParams;
   const sb = supabaseAdmin();
   const { data: canal } = await sb.from("canais").select("id").eq("instancia", `sim-${s.empresaId}`).eq("empresa_id", s.empresaId).maybeSingle();
   const { data: mensagens } = canal
@@ -110,6 +111,11 @@ export default async function Simulador({ searchParams }: { searchParams: Promis
       {limite && (
         <div className="aviso">
           O teste chegou ao limite de {LIMITE_SIMULADOR_POR_HORA} respostas por hora. Tente de novo daqui a pouco.
+        </div>
+      )}
+      {teto && (
+        <div className="aviso erro">
+          A IA atingiu o limite de uso do mês (o teste também conta). Ela volta no dia 1, ou fale com o suporte para aumentar.
         </div>
       )}
       <section className="cartao">

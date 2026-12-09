@@ -1,9 +1,10 @@
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { temEnv } from "@/lib/env";
-import { assinaturaDaEmpresa } from "@/lib/assinatura/servidor";
+import { assinaturaDaEmpresa, tetoDaEmpresa } from "@/lib/assinatura/servidor";
 import { cobrancaEmAberto } from "@/lib/assinatura/asaas";
 import { FormAssinar } from "./FormAssinar";
 import { jaPaguei } from "./acoes";
+import { BotaoCancelar } from "./BotaoCancelar";
 
 const DATA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" });
 const REAIS = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -23,7 +24,7 @@ const CONFERIDO: Record<string, { classe: string; texto: string }> = {
 };
 
 /** Tela de assinatura. Também aparece no lugar de qualquer página do painel quando a conta está bloqueada. */
-export async function TelaAssinatura({ conferido, criada }: { conferido?: string; criada?: boolean }) {
+export async function TelaAssinatura({ conferido, criada, cancelada }: { conferido?: string; criada?: boolean; cancelada?: string }) {
   const s = await exigirEmpresa();
   const a = await assinaturaDaEmpresa(s.empresaId);
   if (!a) {
@@ -50,11 +51,14 @@ export async function TelaAssinatura({ conferido, criada }: { conferido?: string
         })
       : null;
   const aviso = conferido ? CONFERIDO[conferido] : null;
+  const teto = await tetoDaEmpresa(s.empresaId);
 
   return (
     <>
       {aviso && <div className={`aviso ${aviso.classe}`}>{aviso.texto}</div>}
       {criada && !aviso && <div className="aviso ok">Cobrança criada. Pague pelo botão abaixo; a liberação é automática.</div>}
+      {cancelada === "1" && <div className="aviso ok">Assinatura cancelada. Nada mais será cobrado; o que já foi pago continua valendo.</div>}
+      {cancelada === "erro" && <div className="aviso erro">Não foi possível cancelar agora. Tente de novo em alguns minutos.</div>}
 
       <section className="cartao">
         <h2>{TITULO[st.estado]}</h2>
@@ -74,7 +78,8 @@ export async function TelaAssinatura({ conferido, criada }: { conferido?: string
           </p>
         ) : st.estado === "ativa" ? (
           <p>
-            <span className="selo ok">em dia</span> Pago até <strong>{DATA.format(st.validade)}</strong>. A renovação é automática todo mês.
+            <span className="selo ok">em dia</span> Pago até <strong>{DATA.format(st.validade)}</strong>.{" "}
+            {a.asaasSubscriptionId ? "A renovação é automática todo mês." : "Sem renovação automática: assine de novo antes dessa data para a IA não parar."}
           </p>
         ) : (
           <p className="sutil">Esta conta não tem cobrança.</p>
@@ -82,6 +87,11 @@ export async function TelaAssinatura({ conferido, criada }: { conferido?: string
         {st.estado !== "isenta" && (
           <p className="sutil">
             Plano único: <strong>{REAIS.format(a.valorMensalCentavos / 100)}/mês</strong>, com IA no WhatsApp, agenda, Google Agenda e tela da equipe.
+          </p>
+        )}
+        {teto && (
+          <p className="sutil">
+            Uso da IA neste mês: <strong>{Math.min(teto.pct, 100)}%</strong> do limite do plano. O limite zera todo dia 1.
           </p>
         )}
       </section>
@@ -111,6 +121,7 @@ export async function TelaAssinatura({ conferido, criada }: { conferido?: string
                     Já paguei, conferir
                   </button>
                 </form>
+                <BotaoCancelar ate={DATA.format(st.bloqueiaEm)} />
               </div>
             </>
           )}

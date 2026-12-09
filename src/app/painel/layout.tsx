@@ -3,7 +3,7 @@ import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { sair } from "@/app/entrar/acoes";
 import { Marca } from "@/app/Marca";
 import { Menu } from "./Menu";
-import { assinaturaDaEmpresa } from "@/lib/assinatura/servidor";
+import { assinaturaDaEmpresa, tetoDaEmpresa } from "@/lib/assinatura/servidor";
 import { avisoDoPainel } from "@/lib/assinatura/situacao";
 import { TelaAssinatura } from "./assinatura/Tela";
 
@@ -21,6 +21,7 @@ export default async function LayoutPainel({ children }: { children: React.React
   const assinatura = await assinaturaDaEmpresa(sessao.empresaId);
   const bloqueada = assinatura?.situacao.estado === "bloqueada";
   const avisoAssinatura = assinatura && !bloqueada ? avisoDoPainel(assinatura.situacao) : null;
+  const teto = bloqueada ? null : await tetoDaEmpresa(sessao.empresaId);
   const total = abertos?.length ?? 0;
   const altas = (abertos ?? []).filter((a) => a.prioridade === "alta").length;
   return (
@@ -51,6 +52,15 @@ export default async function LayoutPainel({ children }: { children: React.React
             {avisoAssinatura.texto} Ver assinatura →
           </Link>
         )}
+        {teto?.estourado ? (
+          <Link href="/painel/assinatura" className="faixa-alerta" role="status">
+            A IA atingiu o limite de uso do mês e está pausada até o dia 1. As mensagens chegam em Conversas para a equipe responder.
+          </Link>
+        ) : teto?.perto ? (
+          <Link href="/painel/assinatura" className="faixa-aviso" role="status">
+            A IA já usou {teto.pct}% do limite de uso do mês. Ao chegar em 100%, ela pausa até o dia 1.
+          </Link>
+        ) : null}
         {bloqueada ? (
           // Conta bloqueada: qualquer página do painel vira a tela de assinatura (os dados continuam guardados).
           <>

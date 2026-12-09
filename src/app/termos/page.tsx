@@ -56,15 +56,41 @@ export default function Termos() {
         guardadas e são respondidas assim que ela voltar, e a empresa é avisada no painel.
       </p>
 
-      <h2>6. Preço e pagamento</h2>
-      <p>
-        Os valores, a forma de cobrança e o período de teste, se houver, são os combinados na contratação. Mudanças de
-        preço são avisadas com antecedência.
-      </p>
+      <h2>6. Assinatura, pagamento e limite de uso</h2>
+      <ul>
+        <li>
+          <strong>Teste grátis.</strong> Toda conta nova começa com um período de teste gratuito, sem cartão e sem
+          cobrança. A data em que ele termina aparece no painel, em Assinatura.
+        </li>
+        <li>
+          <strong>Cobrança mensal.</strong> O serviço é um plano mensal pago pelo painel, em Assinatura, por PIX, boleto
+          ou cartão. O valor é o mostrado nessa tela no momento da assinatura. A cobrança é feita pelo Asaas, que envia a
+          fatura e os lembretes por e-mail, e se repete todo mês até ser cancelada. Cada pagamento confirmado libera 30
+          dias de uso, contados a partir do fim do período já pago (ou do teste).
+        </li>
+        <li>
+          <strong>Atraso e bloqueio.</strong> Se o pagamento não chegar até o vencimento, a IA continua atendendo por
+          alguns dias de tolerância, com aviso no painel. Depois disso, a IA para de responder no WhatsApp e o painel
+          mostra só a tela de pagamento. Os dados não são apagados: as mensagens dos clientes continuam sendo guardadas e,
+          assim que o pagamento for confirmado, tudo volta a funcionar sozinho.
+        </li>
+        <li>
+          <strong>Limite de uso da IA.</strong> O plano inclui um limite mensal de uso da IA, suficiente para o
+          atendimento normal de uma empresa. O painel mostra quanto já foi usado. Ao chegar no limite, a IA pausa até o
+          dia 1 do mês seguinte e as mensagens continuam chegando no painel para a equipe responder. Se a empresa precisar
+          de mais, o limite pode ser aumentado em comum acordo.
+        </li>
+        <li>
+          <strong>Mudança de preço.</strong> Mudanças de preço são avisadas com pelo menos 30 dias de antecedência e só
+          valem a partir da cobrança seguinte.
+        </li>
+      </ul>
 
-      <h2>7. Encerramento</h2>
+      <h2>7. Cancelamento e encerramento</h2>
       <p>
-        A empresa pode encerrar a conta quando quiser, pelo contato {email}. Podemos suspender ou encerrar contas que
+        A empresa pode cancelar a assinatura quando quiser, pelo botão Cancelar assinatura no painel. Nada mais é
+        cobrado, não há multa e o período já pago continua valendo até o fim; não há devolução proporcional dos dias já
+        pagos, ressalvado o direito de arrependimento de 7 dias da primeira contratação quando a lei o garantir. Para apagar a conta e os dados, basta pedir pelo contato {email}. Podemos suspender ou encerrar contas que
         violem estes termos ou a lei. Depois do encerramento, os dados são apagados como descrito na política de
         privacidade.
       </p>

@@ -18,7 +18,8 @@ import {
 } from "./resiliencia";
 import { operacoesDaConversa } from "./operacoes";
 import { avisarEmpresa } from "./avisos";
-import { iaLiberadaParaEmpresa } from "@/lib/assinatura/servidor";
+import { iaLiberadaParaEmpresa, marcarAvisoDeTeto, tetoDaEmpresa } from "@/lib/assinatura/servidor";
+import { mesDeBrasilia } from "@/lib/assinatura/teto";
 
 let anthropic: Anthropic | null = null;
 function clienteAnthropic() {
@@ -124,6 +125,23 @@ export async function processarConversa(
       // Assinatura bloqueada (venceu e passou da tolerância, ou bloqueio manual): a IA não atende.
       if (!simulacao && !(await iaLiberadaParaEmpresa(conversa.empresa_id))) {
         await marcar("ignorada", "Assinatura vencida: a IA está pausada até o pagamento.");
+        return "pausado";
+      }
+      // Teto de gasto de IA do mês (conta o simulador também). Avisa a empresa uma vez por mês.
+      const teto = await tetoDaEmpresa(conversa.empresa_id);
+      if (teto?.estourado) {
+        await marcar("ignorada", "Limite de uso da IA do mês atingido: a IA volta no dia 1.");
+        if (simulacao) return "pausado";
+        const mes = mesDeBrasilia(new Date());
+        if (await marcarAvisoDeTeto(conversa.empresa_id, mes)) {
+          await avisarEmpresa(
+            conversa.empresa_id,
+            "atendente_solicitado",
+            `⚠️ *Limite de uso da IA atingido*
+A IA atingiu o limite de uso do mês e parou de responder no WhatsApp até o dia 1. As mensagens continuam chegando no painel para a equipe responder. Para aumentar o limite, fale com o suporte.`,
+            null,
+          ).catch((e) => console.error("[aviso]", e));
+        }
         return "pausado";
       }
 

@@ -48,6 +48,11 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   Vencida → `dias_tolerancia` com faixa no painel → bloqueada: a IA não responde (worker) e o painel só mostra a assinatura.
   O webhook (`/api/asaas/webhook`, header `asaas-access-token`) só manda reler os pagamentos no Asaas; nunca libera pelo corpo.
   Mesma conta Asaas do XMLBOT/Verificador, `externalReference` = `IRIS:<empresa>`. Gestão no painel central (xmlbot-admin, `/iris`).
+- **Teto de gasto de IA** (`src/lib/assinatura/teto.ts`, migração 0009): US$/mês por empresa (padrão em `cobranca_config`,
+  próprio em `assinaturas`), mês de Brasília, conta o simulador. Bateu: a IA pausa até o dia 1 e a empresa é avisada uma vez.
+  O cliente vê só a porcentagem. Isenta não tem teto. Sem leitura (migração não rodada) → libera.
+- **Conexão do WhatsApp**: `/instance/connect` com a conexão `close` ABRE outra conexão na Evolution. A tela só lê o QR
+  quando está `conectando`; só o botão pede o QR com a conexão fechada.
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho
@@ -65,6 +70,6 @@ Supabase, Anthropic (Haiku 5.5), Vercel (https://iris-atende.vercel.app) e pg_cr
 Evolution API v2.3.8 conferida em 04/12/2026 (PC de casa + túnel Cloudflare): criação da instância, QR Code, webhook
 `messages.upsert` (formato com `addressingMode: 'lid'`) e agendamento real pelo WhatsApp de ponta a ponta.
 OAuth do Google conferido em 04/12/2026 (app em modo de teste): conexão no painel e evento criado no Google Agenda.
-Antes de clientes reais: publicar o app no Google.
+App do Google publicado em 09/12/2026 (verificação do Google ainda não pedida: o cliente vê o aviso de app não verificado).
 Evolution numa VPS desde 09/12/2026, atrás de Nginx + HTTPS. Infra, passagens entre máquinas e erros já enfrentados
 ficam nas notas do Obsidian (fora do repositório, que é público): `Obsidian Vault/Projetos/Iris Atende/`.

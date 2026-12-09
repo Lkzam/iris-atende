@@ -30,7 +30,7 @@ export async function criarConta(_: EstadoForm, form: FormData): Promise<EstadoF
   const { data, error } = await sb.auth.signUp({
     email: dados.data.email,
     password: dados.data.senha,
-    options: { emailRedirectTo: `${env("APP_URL")}/painel` },
+    options: { emailRedirectTo: `${env("APP_URL")}/auth/confirmar` },
   });
   if (error) return { erro: error.message };
   // Sem sessão: ou precisa confirmar o e-mail, ou o e-mail já tinha conta (o Supabase não diz qual, por segurança).

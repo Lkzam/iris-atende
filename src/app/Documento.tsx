@@ -2,7 +2,7 @@ import Link from "next/link";
 import { env } from "@/lib/env";
 import { Marca } from "@/app/Marca";
 
-export const ATUALIZADO_EM = "6 de dezembro de 2026";
+export const ATUALIZADO_EM = "9 de dezembro de 2026";
 
 /** Quem responde pelo serviço e o e-mail de contato, vindos de LEGAL_RESPONSAVEL e LEGAL_EMAIL. */
 export function contatoLegal() {

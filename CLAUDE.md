@@ -55,3 +55,4 @@ Evolution API v2.3.8 conferida em 04/12/2026 (PC de casa + túnel Cloudflare): c
 `messages.upsert` (formato com `addressingMode: 'lid'`) e agendamento real pelo WhatsApp de ponta a ponta.
 OAuth do Google conferido em 04/12/2026 (app em modo de teste): conexão no painel e evento criado no Google Agenda.
 Antes de clientes reais: publicar o app no Google (ver `docs/PASSAGEM-EVOLUTION-LOCAL.md`).
+Em andamento (09/12/2026): Evolution saindo do PC de casa para a VPS do OpinAi; estado e próximos passos em `docs/PASSAGEM-VPS.md`.

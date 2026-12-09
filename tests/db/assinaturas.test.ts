@@ -106,3 +106,17 @@ describe("teto de IA (migração 0009)", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("pix conferido (migração 0010)", () => {
+  it("o cliente do painel lê, mas só o servidor grava a conferência", async () => {
+    const { rows } = await db.query<{ c: string }>(
+      "select count(*) as c from information_schema.columns where table_name = 'agendamentos' and column_name in ('pagamento_confirmado_em','pagamento_confirmado_por')",
+    );
+    expect(Number(rows[0].c)).toBe(2);
+    await expect(
+      comoUsuario(db, b.usuario, () => db.query("update agendamentos set pagamento_confirmado_em = now() where empresa_id = $1", [b.empresa])),
+    ).resolves.toBeDefined(); // sem política de update: não falha, mas não muda nada
+    const r = await db.query<{ c: string }>("select count(*) as c from agendamentos where pagamento_confirmado_em is not null");
+    expect(Number(r.rows[0].c)).toBe(0);
+  });
+});

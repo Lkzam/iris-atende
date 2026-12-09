@@ -35,6 +35,33 @@ async function marcar(form: FormData) {
   revalidatePath("/painel/agenda");
 }
 
+/** Pix pela conversa: o dono confere no app do banco e marca aqui (ou desfaz). */
+async function pixRecebido(form: FormData) {
+  "use server";
+  const s = await exigirEmpresa();
+  const sb = await supabaseUsuario();
+  const { data: a } = await sb
+    .from("agendamentos")
+    .select("id, forma_pagamento, google_sync")
+    .eq("id", String(form.get("id")))
+    .eq("empresa_id", s.empresaId)
+    .maybeSingle();
+  if (!a || a.forma_pagamento !== "pix") return;
+  const recebido = form.get("recebido") === "1";
+  await supabaseAdmin()
+    .from("agendamentos")
+    .update({
+      pagamento_confirmado_em: recebido ? new Date().toISOString() : null,
+      pagamento_confirmado_por: recebido ? s.usuarioId : null,
+      // Reescreve a descrição do evento no Google com o status do Pix.
+      ...(a.google_sync === "ok" ? { google_sync: "pendente" } : {}),
+    })
+    .eq("id", a.id)
+    .eq("empresa_id", s.empresaId);
+  if (a.google_sync === "ok") await sincronizarAgendamento(a.id).catch((e) => console.error("[agenda] google", e));
+  revalidatePath("/painel/agenda");
+}
+
 async function reenviar(form: FormData) {
   "use server";
   const s = await exigirEmpresa();
@@ -62,7 +89,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
     sb.from("empresas").select("fuso").eq("id", s.empresaId).single(),
     sb
       .from("agendamentos")
-      .select("id, periodo, status, preco_centavos, origem, forma_pagamento, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
+      .select("id, periodo, status, preco_centavos, origem, forma_pagamento, pagamento_confirmado_em, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
       .eq("empresa_id", s.empresaId)
       .overlaps("periodo", `[${inicio.toISOString()},${fim.toISOString()})`)
       .limit(500),
@@ -84,6 +111,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
     porDia.set(dia, [...(porDia.get(dia) ?? []), a]);
   }
   const agora = agoraMs();
+  const pixAConferir = lista.filter((a) => a.forma_pagamento === "pix" && a.status !== "cancelado" && !a.pagamento_confirmado_em).length;
 
   return (
     <>
@@ -100,6 +128,13 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           ))}
         </nav>
       </div>
+
+      {pixAConferir > 0 && (
+        <div className="aviso">
+          {pixAConferir === 1 ? "1 agendamento com Pix a conferir" : `${pixAConferir} agendamentos com Pix a conferir`}. Confira no app do banco e
+          marque <strong>Pix recebido</strong> em cada um. A IA nunca confirma pagamento.
+        </div>
+      )}
 
       {(avisos ?? []).length > 0 && (
         <section className="cartao">
@@ -153,9 +188,29 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                       <strong>{cliente.nome ?? `+${cliente.telefone}`}</strong> <span className="sutil">+{cliente.telefone}</span>
                       <div className="sutil">
                         {servico.nome} · {prof.nome} · {formatarPreco(servico.tipo_preco, a.preco_centavos)}
-                        {a.forma_pagamento === "pix" ? " · Pix pela conversa (conferir comprovante)" : a.forma_pagamento === "presencial" ? " · paga no local" : ""}
+                        {a.forma_pagamento === "presencial" ? " · paga no local" : ""}
                         {a.google_sync === "erro" ? ` · Google: ${a.google_erro ?? "erro"}` : ""}
                       </div>
+                      {a.forma_pagamento === "pix" && a.status !== "cancelado" && (
+                        <form action={pixRecebido} className="linha-pix">
+                          <input type="hidden" name="id" value={a.id} />
+                          {a.pagamento_confirmado_em ? (
+                            <>
+                              <span className="selo ok">Pix recebido</span>{" "}
+                              <span className="sutil">conferido em {DateTime.fromISO(a.pagamento_confirmado_em, { zone: fuso }).toFormat("dd/MM HH:mm")}</span>{" "}
+                              <input type="hidden" name="recebido" value="0" />
+                              <button type="submit" className="link">desfazer</button>
+                            </>
+                          ) : (
+                            <>
+                              <span className="selo alerta">Pix a conferir</span>{" "}
+                              <span className="sutil">veja no app do banco antes de marcar; comprovante por foto pode ser falso</span>{" "}
+                              <input type="hidden" name="recebido" value="1" />
+                              <button type="submit" className="secundario">Pix recebido</button>
+                            </>
+                          )}
+                        </form>
+                      )}
                     </td>
                     <td>
                       <span className={`selo ${SELO[a.status]?.classe ?? ""}`}>{SELO[a.status]?.texto ?? a.status}</span>

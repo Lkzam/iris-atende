@@ -31,7 +31,8 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 - **Custo de IA por empresa**: cada resposta grava tokens e custo estimado em `uso_ia` (preços em `src/lib/agente/custos.ts`,
   atualizar ao trocar de modelo). Página `/admin` (só e-mails em `ADMIN_EMAILS`) mostra o gasto do mês por empresa.
 - **Pagamento** (opcional por empresa, `config_ia.pagamento_*`): a IA pergunta Pix pela conversa ou no local; Pix só se houver chave
-  (`problemaPagamento` em `regras.ts`); escolha em `agendamentos.forma_pagamento`. A IA nunca confirma pagamento recebido.
+  (`problemaPagamento` em `regras.ts`); escolha em `agendamentos.forma_pagamento`. A IA nunca confirma pagamento recebido: o dono confere no banco e marca
+  "Pix recebido" na Agenda (`pagamento_confirmado_em/_por`, migração 0010; só o servidor grava).
 - **Classificação** (`src/lib/agente/classificador.ts`): chamada separada, em paralelo com a resposta, `tool_choice` forçado + zod;
   grava em `classificacoes` com `versao_prompt`. Alerta = `precisa_humano` ou prioridade alta (nunca no simulador). Página `/painel/alertas`.
   Mudou o prompt do classificador? Suba `VERSAO_CLASSIFICADOR` e rode `npm run eval` (50 casos em `evals/`).

@@ -339,3 +339,4 @@ pre.json {
 .documento .botao { margin-top: 12px; }
 .rodape-publico { padding: 20px; text-align: center; border-top: 1px solid var(--linha); }
 .rodape-centro { margin-top: 16px; text-align: center; }
+.linha-pix { margin-top: 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

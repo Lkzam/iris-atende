@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { iaLiberadaParaEmpresa } from "@/lib/assinatura/servidor";
 import { exigirEmpresa } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { segredoAleatorio, sha256 } from "@/lib/cripto";
@@ -54,6 +55,7 @@ async function enviar(form: FormData) {
   const texto = String(form.get("texto") ?? "").trim().slice(0, 2000);
   if (!texto) return;
   if (await simuladorNoLimite(s.empresaId)) redirect("/painel/simulador?limite=1");
+  if (!(await iaLiberadaParaEmpresa(s.empresaId))) redirect("/painel/assinatura");
   const sb = supabaseAdmin();
   const { canal, conversaId } = await conversaDeTeste(s.empresaId);
   await sb.from("mensagens").insert({

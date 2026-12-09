@@ -39,6 +39,14 @@ Sem isso, mensagens que falharem não são respondidas depois e avisos que falha
 ## 6. Google Agenda (opcional, pode deixar para depois)
 Passo a passo no README, seção "Google Agenda". Sem ele, a agenda funciona pelo painel normalmente.
 
+## 6b. Assinatura mensal (Asaas)
+1. Rode `supabase/migrations/20261209000008_assinaturas.sql` no SQL Editor (empresas que já existem ganham o teste grátis a partir de agora).
+2. Na Vercel: `ASAAS_API_KEY` (a mesma chave do XMLBOT), `ASAAS_SANDBOX=false` e `ASAAS_WEBHOOK_TOKEN` (gere com `openssl rand -hex 24`). Redeploy.
+3. No Asaas, **Integrações > Webhooks > Adicionar**: URL `https://SEU-APP/api/asaas/webhook`, o mesmo token, eventos
+   `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED`, fila ativa. Pagamentos do XMLBOT/Verificador que chegarem aqui são ignorados.
+4. Preço, dias de teste e de tolerância: no painel central (xmlbot-admin → Iris Atende). Padrão: R$ 99, 7 dias, 5 dias.
+5. Teste no sandbox antes, se quiser: `ASAAS_SANDBOX=true` com uma chave do sandbox.
+
 ## 7. Primeiro teste de ponta a ponta (≈ 15 min)
 1. Abra o app → **Criar conta** → confirme o e-mail → cadastre a empresa (nicho salão).
 2. **Testar a IA**: mande "oi", "quanto é o corte?", "tem horário amanhã à tarde?", "pode marcar às 15h, sou a Maria".

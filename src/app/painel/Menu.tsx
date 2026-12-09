@@ -27,6 +27,7 @@ const GRUPOS = [
     itens: [
       { href: "/painel/conexoes", nome: "WhatsApp e Google" },
       { href: "/painel/empresa", nome: "Dados da empresa" },
+      { href: "/painel/assinatura", nome: "Assinatura" },
     ],
   },
 ];

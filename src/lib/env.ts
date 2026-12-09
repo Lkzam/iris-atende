@@ -23,6 +23,11 @@ const esquema = {
   LEGAL_RESPONSAVEL: z.string().default(""),
   LEGAL_EMAIL: z.string().default(""),
   DEBOUNCE_SEGUNDOS: z.coerce.number().int().min(0).max(30).default(8),
+  // Asaas (mesma conta do XMLBOT e do Verificador; o prefixo IRIS: no externalReference separa os produtos).
+  ASAAS_API_KEY: z.string().trim().min(10),
+  ASAAS_SANDBOX: z.enum(["true", "false"]).default("false"),
+  // Token que o Asaas manda no header asaas-access-token do webhook (definido no painel do Asaas).
+  ASAAS_WEBHOOK_TOKEN: z.string().trim().min(16),
 } as const;
 
 type Esquema = typeof esquema;

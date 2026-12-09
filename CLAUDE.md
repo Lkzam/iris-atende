@@ -43,6 +43,11 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 - **Fila de reenvio** (`src/lib/atendimento/reenvio.ts`): resposta da IA que não saiu pelo WhatsApp fica `pendente` com
   `proximo_envio_em`; a varredura reenvia o mesmo texto (sem chamar a IA) por até 2 h, cancela se a equipe respondeu,
   e depois disso vira erro + alerta "sistema".
+- **Assinatura** (`src/lib/assinatura/`, migração 0008): plano único com preço em `cobranca_config`; empresa nova ganha teste
+  grátis (trigger); pagamento confirmado no Asaas = +30 dias via `registrar_pagamento` (idempotente pelo id do pagamento).
+  Vencida → `dias_tolerancia` com faixa no painel → bloqueada: a IA não responde (worker) e o painel só mostra a assinatura.
+  O webhook (`/api/asaas/webhook`, header `asaas-access-token`) só manda reler os pagamentos no Asaas; nunca libera pelo corpo.
+  Mesma conta Asaas do XMLBOT/Verificador, `externalReference` = `IRIS:<empresa>`. Gestão no painel central (xmlbot-admin, `/iris`).
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho

@@ -1,0 +1,76 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { exigirEmpresa } from "@/lib/supabase/servidor";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { temEnv } from "@/lib/env";
+import { criarAssinatura, criarCliente } from "@/lib/assinatura/asaas";
+import { sincronizarPagamentos } from "@/lib/assinatura/servidor";
+
+export interface EstadoAssinar {
+  erro?: string;
+}
+
+const dadosCobranca = z.object({
+  nome: z.string().trim().min(3, "Informe o nome de quem paga.").max(120),
+  cpfCnpj: z
+    .string()
+    .transform((t) => t.replace(/\D/g, ""))
+    .pipe(z.string().regex(/^(\d{11}|\d{14})$/, "CPF (11 números) ou CNPJ (14 números).")),
+  email: z.email("E-mail inválido."),
+  telefone: z
+    .string()
+    .transform((t) => t.replace(/\D/g, ""))
+    .pipe(z.string().regex(/^(\d{10,11})?$/, "Telefone com DDD (10 ou 11 números).")),
+});
+
+/** Cria o cliente e a assinatura no Asaas (uma vez) e manda para a página de pagamento. */
+export async function assinar(_: EstadoAssinar, form: FormData): Promise<EstadoAssinar> {
+  const s = await exigirEmpresa();
+  if (!temEnv("ASAAS_API_KEY")) return { erro: "A cobrança ainda não está ligada no servidor. Fale com o suporte." };
+  const d = dadosCobranca.safeParse(Object.fromEntries(form));
+  if (!d.success) return { erro: d.error.issues[0].message };
+
+  const sb = supabaseAdmin();
+  const { data: a } = await sb
+    .from("assinaturas")
+    .select("valor_mensal_centavos, asaas_customer_id, asaas_subscription_id")
+    .eq("empresa_id", s.empresaId)
+    .single();
+  if (!a) return { erro: "Assinatura não encontrada. Fale com o suporte." };
+  if (a.asaas_subscription_id) redirect("/painel/assinatura");
+
+  try {
+    const cliente =
+      a.asaas_customer_id ??
+      (await criarCliente({ nome: d.data.nome, cpfCnpj: d.data.cpfCnpj, email: d.data.email, telefone: d.data.telefone || undefined, empresaId: s.empresaId }));
+    // Grava o cliente antes: se a assinatura falhar, a próxima tentativa não cria outro cliente no Asaas.
+    await sb.from("assinaturas").update({ asaas_customer_id: cliente, atualizado_em: new Date().toISOString() }).eq("empresa_id", s.empresaId);
+    const assinatura = await criarAssinatura({ cliente, valorReais: a.valor_mensal_centavos / 100, empresaId: s.empresaId });
+    await sb
+      .from("assinaturas")
+      .update({ asaas_subscription_id: assinatura, atualizado_em: new Date().toISOString() })
+      .eq("empresa_id", s.empresaId);
+  } catch (e) {
+    console.error("[assinatura] criar", e);
+    const msg = e instanceof Error && /cpfCnpj|CPF|CNPJ/i.test(e.message) ? "O Asaas recusou o CPF/CNPJ. Confira os números." : "Não foi possível criar a cobrança agora. Tente de novo em alguns minutos.";
+    return { erro: msg };
+  }
+  revalidatePath("/painel", "layout");
+  redirect("/painel/assinatura?criada=1");
+}
+
+/** "Já paguei": confere no Asaas agora, sem esperar o webhook. */
+export async function jaPaguei() {
+  const s = await exigirEmpresa();
+  let r: { novos: number } = { novos: 0 };
+  try {
+    r = await sincronizarPagamentos(s.empresaId);
+  } catch (e) {
+    console.error("[assinatura] sincronizar", e);
+    redirect("/painel/assinatura?conferido=erro");
+  }
+  revalidatePath("/painel", "layout");
+  redirect(`/painel/assinatura?conferido=${r.novos > 0 ? "ok" : "nada"}`);
+}

@@ -147,6 +147,11 @@ th { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spa
   background: var(--perigo-suave); color: var(--perigo); border: 1px solid #f3c4bf; font-weight: 600;
 }
 .faixa-alerta:hover { color: var(--perigo); border-color: var(--perigo); }
+.faixa-aviso {
+  display: block; padding: 10px 14px; margin-bottom: 16px; border-radius: var(--raio-p); text-decoration: none;
+  background: var(--alerta-suave); color: var(--alerta); border: 1px solid #f1dfa6; font-weight: 600;
+}
+.faixa-aviso:hover { color: var(--alerta); border-color: var(--alerta); }
 .grupo-menu .contador {
   float: right; min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center;
   background: var(--perigo); color: #fff; font-size: 0.78rem; font-weight: 700; line-height: 1.5;

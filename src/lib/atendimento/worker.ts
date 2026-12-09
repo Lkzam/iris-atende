@@ -18,6 +18,7 @@ import {
 } from "./resiliencia";
 import { operacoesDaConversa } from "./operacoes";
 import { avisarEmpresa } from "./avisos";
+import { iaLiberadaParaEmpresa } from "@/lib/assinatura/servidor";
 
 let anthropic: Anthropic | null = null;
 function clienteAnthropic() {
@@ -118,6 +119,11 @@ export async function processarConversa(
       const pausada = conversa.pausada_ate && new Date(conversa.pausada_ate).getTime() > Date.now();
       if (!simulacao && (!cfg.ia_ativa || conversa.modo === "humano" || pausada)) {
         await marcar("ignorada"); // fica salva para o atendente ver no painel
+        return "pausado";
+      }
+      // Assinatura bloqueada (venceu e passou da tolerância, ou bloqueio manual): a IA não atende.
+      if (!simulacao && !(await iaLiberadaParaEmpresa(conversa.empresa_id))) {
+        await marcar("ignorada", "Assinatura vencida: a IA está pausada até o pagamento.");
         return "pausado";
       }
 

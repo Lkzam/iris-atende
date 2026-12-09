@@ -3,6 +3,9 @@ import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { sair } from "@/app/entrar/acoes";
 import { Marca } from "@/app/Marca";
 import { Menu } from "./Menu";
+import { assinaturaDaEmpresa } from "@/lib/assinatura/servidor";
+import { avisoDoPainel } from "@/lib/assinatura/situacao";
+import { TelaAssinatura } from "./assinatura/Tela";
 
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
   const sessao = await exigirEmpresa();
@@ -15,6 +18,9 @@ export default async function LayoutPainel({ children }: { children: React.React
     .eq("alerta", true)
     .is("resolvido_em", null)
     .limit(100);
+  const assinatura = await assinaturaDaEmpresa(sessao.empresaId);
+  const bloqueada = assinatura?.situacao.estado === "bloqueada";
+  const avisoAssinatura = assinatura && !bloqueada ? avisoDoPainel(assinatura.situacao) : null;
   const total = abertos?.length ?? 0;
   const altas = (abertos ?? []).filter((a) => a.prioridade === "alta").length;
   return (
@@ -40,7 +46,22 @@ export default async function LayoutPainel({ children }: { children: React.React
             ⚠️ {altas === 1 ? "1 atendimento de prioridade alta" : `${altas} atendimentos de prioridade alta`} esperando a equipe. Ver alertas →
           </Link>
         )}
-        {children}
+        {avisoAssinatura && (
+          <Link href="/painel/assinatura" className={avisoAssinatura.urgente ? "faixa-alerta" : "faixa-aviso"} role="status">
+            {avisoAssinatura.texto} Ver assinatura →
+          </Link>
+        )}
+        {bloqueada ? (
+          // Conta bloqueada: qualquer página do painel vira a tela de assinatura (os dados continuam guardados).
+          <>
+            <div className="cabecalho">
+              <h1>Assinatura</h1>
+            </div>
+            <TelaAssinatura />
+          </>
+        ) : (
+          children
+        )}
       </main>
     </div>
   );

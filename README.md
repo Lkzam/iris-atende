@@ -22,7 +22,9 @@ marca, remarca e cancela, manda lembrete e avisa a equipe. O dono acompanha tudo
 
 ## Vídeo
 
-<!-- VIDEO: arraste o arquivo "Iris Atende Anuncio.mp4" para esta linha pelo editor do GitHub (ver o PR/commit). -->
+
+https://github.com/user-attachments/assets/eabf2ffa-64d4-4225-98aa-3638519726ca
+
 
 > Vídeo de lançamento de 30 s feito em código (motion design com React, sem editor de vídeo).
 

@@ -56,21 +56,31 @@ Rodando em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de 
 
 ## Telas
 
-![Testar a IA: a resposta e a classificação em JSON da mensagem "fui cobrado duas vezes"](docs/img/simulador.png)
+**Site público (landing)**
 
-![Mapa do atendimento: o fluxo da conversa, com blocos editáveis pela empresa](docs/img/fluxo.png)
+![Landing page do Iris Atende](docs/img/landing.png)
 
-| Início (primeiros passos) | Conversas (IA ou atendente) |
+**Testar a IA:** a resposta e a classificação em JSON da mensagem "fui cobrado duas vezes"
+
+![Simulador: resposta da IA e classificação em JSON](docs/img/simulador.png)
+
+**Mapa do atendimento:** o caminho da conversa, com blocos editáveis pela empresa
+
+![Mapa do atendimento](docs/img/fluxo.png)
+
+| Início (primeiros passos) | Alertas e assuntos (por prioridade) |
 | --- | --- |
-| ![Início](docs/img/inicio.png) | ![Conversas](docs/img/conversas.png) |
-| **Agenda** | **Serviços e preços** |
-| ![Agenda](docs/img/agenda.png) | ![Serviços](docs/img/servicos.png) |
-| **Profissionais e horários** | **Tela da equipe (TV/PC da recepção)** |
-| ![Profissionais](docs/img/profissionais.png) | ![Equipe](docs/img/equipe.png) |
-| **Alertas e assuntos (por prioridade)** | |
-| ![Alertas](docs/img/alertas.png) | |
+| ![Início](docs/img/inicio.png) | ![Alertas](docs/img/alertas.png) |
+| **Conversas (IA ou atendente)** | **Agenda** |
+| ![Conversas](docs/img/conversas.png) | ![Agenda](docs/img/agenda.png) |
+| **Relatório do mês** | **Comportamento da IA** |
+| ![Relatório do mês](docs/img/relatorio.png) | ![Comportamento da IA](docs/img/ia.png) |
+| **Serviços e preços** | **Profissionais e horários** |
+| ![Serviços](docs/img/servicos.png) | ![Profissionais](docs/img/profissionais.png) |
+| **Tela da equipe (TV/PC da recepção)** | **Usuários da empresa** |
+| ![Equipe](docs/img/equipe.png) | ![Usuários](docs/img/usuarios.png) |
 
-*Prints do sistema em uso; nomes e telefones de clientes foram tarjados.*
+*Prints do sistema em uso; nomes, telefones e e-mails foram tarjados.*
 
 ---
 

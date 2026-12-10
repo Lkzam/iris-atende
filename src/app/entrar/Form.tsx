@@ -4,8 +4,8 @@ import { useActionState, useState } from "react";
 import { criarConta, entrar, pedirNovaSenha, type EstadoForm } from "./acoes";
 import { Marca } from "@/app/Marca";
 
-export function FormEntrar({ aviso }: { aviso?: string }) {
-  const [modo, setModo] = useState<"entrar" | "criar" | "esqueci">("entrar");
+export function FormEntrar({ aviso, criar = false }: { aviso?: string; criar?: boolean }) {
+  const [modo, setModo] = useState<"entrar" | "criar" | "esqueci">(criar ? "criar" : "entrar");
   const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(
     modo === "entrar" ? entrar : modo === "criar" ? criarConta : pedirNovaSenha,
     {},

@@ -27,7 +27,11 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   no simulador (`LIMITE_SIMULADOR_POR_HORA`, conta em `uso_ia`).
 - **Tela da equipe** (`/equipe`): dia de cada profissional para deixar aberto num PC/TV; lógica pura em
   `src/lib/agenda/dia-da-equipe.ts`; só primeiro nome do cliente, nunca telefone.
-- **Visual**: fonte Figtree (`next/font`), acento íris `#5b3fd1` (cor da marca, de propósito), CSP sem nonce em `next.config.ts`.
+- **Visual** (12/2026): fonte Figtree (`next/font`), paleta escura + vermelhos (onyx/carbon-black, mahogany/strawberry red,
+  silver/dust-grey, white-smoke) em variáveis no topo de `globals.css`; botão principal escuro, `.destaque` vermelho; lateral do
+  painel escura. Landing pública em `/` (`src/app/page.tsx` + `landing.css`, preço lido de `cobranca_config`).
+  Marca, paleta, preço e roteiro para vídeo: `docs/PRODUTO.md`. Movimento segue as skills de Emil Kowalski (ease-out forte,
+  só transform/opacity). CSP sem nonce em `next.config.ts`.
 - **Custo de IA por empresa**: cada resposta grava tokens e custo estimado em `uso_ia` (preços em `src/lib/agente/custos.ts`,
   atualizar ao trocar de modelo). Página `/admin` (só e-mails em `ADMIN_EMAILS`) mostra o gasto do mês por empresa.
 - **Pagamento** (opcional por empresa, `config_ia.pagamento_*`): a IA pergunta Pix pela conversa ou no local; Pix só se houver chave

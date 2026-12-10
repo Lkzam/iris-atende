@@ -1,0 +1,198 @@
+/* Landing page (src/app/page.tsx). Só classes com prefixo lp-.
+   Movimento: uma entrada no herói (uma vez por visita) e a conversa do celular aparecendo em sequência.
+   Só transform/opacity; sem movimento com prefers-reduced-motion (o reset global já corta as animações). */
+
+.lp { min-height: 100vh; display: flex; flex-direction: column; background: var(--superficie); }
+.lp main { flex: 1; }
+.lp-largura { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
+.lp h1, .lp h2, .lp h3 { text-wrap: balance; }
+
+/* Topo ------------------------------------------------------------------------------------------ */
+.lp-topo {
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(11, 9, 10, 0.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(245, 243, 244, 0.08);
+}
+.lp-topo-dentro { display: flex; align-items: center; gap: 24px; height: 64px; }
+.lp-marca { text-decoration: none; color: #fff; --marca-petala: var(--destaque); }
+.lp-marca:hover { color: #fff; }
+.lp-nav { display: flex; gap: 4px; margin-left: 8px; }
+.lp-nav a, .lp-entrar {
+  color: var(--dust-grey); text-decoration: none; font-weight: 550; font-size: 0.94rem;
+  padding: 6px 10px; border-radius: var(--raio-p); transition: color 0.15s ease, background-color 0.15s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lp-nav a:hover, .lp-entrar:hover { color: #fff; background: rgba(245, 243, 244, 0.07); }
+}
+.lp-topo-acoes { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.lp-botao-p { min-height: 36px; padding: 7px 14px; font-size: 0.92rem; }
+.lp-botao-g { min-height: 48px; padding: 12px 22px; font-size: 1rem; border-radius: 10px; }
+.lp-botao-contorno { background: transparent; border-color: rgba(245, 243, 244, 0.28); color: #fff; }
+.lp-botao-contorno:hover { background: rgba(245, 243, 244, 0.08); border-color: rgba(245, 243, 244, 0.5); }
+.lp-largo { width: 100%; }
+
+/* Herói ----------------------------------------------------------------------------------------- */
+.lp-heroi {
+  position: relative; overflow: hidden; color: var(--white-smoke);
+  background:
+    radial-gradient(900px 480px at 85% 10%, rgba(164, 22, 26, 0.35), transparent 60%),
+    radial-gradient(700px 420px at 0% 100%, rgba(102, 7, 8, 0.35), transparent 65%),
+    linear-gradient(180deg, var(--onyx) 0%, var(--carbon-black) 100%);
+  padding: clamp(48px, 8vw, 96px) 0 clamp(56px, 8vw, 104px);
+}
+.lp-heroi-grade { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+.lp-selo {
+  display: inline-block; margin: 0 0 18px; padding: 5px 12px; border-radius: 99px;
+  border: 1px solid rgba(229, 56, 59, 0.45); background: rgba(229, 56, 59, 0.12);
+  color: #ffd9d9; font-size: 0.84rem; font-weight: 600;
+}
+.lp-heroi h1 {
+  font-size: clamp(2.1rem, 4.6vw, 3.5rem); line-height: 1.06; letter-spacing: -0.03em; font-weight: 800;
+  margin: 0 0 18px; color: #fff;
+}
+.lp-realce { color: var(--destaque); }
+.lp-sub { font-size: clamp(1.02rem, 1.4vw, 1.16rem); line-height: 1.6; color: var(--dust-grey); max-width: 58ch; margin-bottom: 28px; }
+.lp-cta { display: flex; gap: 10px; flex-wrap: wrap; }
+.lp-nota { margin-top: 16px; color: var(--silver); font-size: 0.9rem; }
+
+/* Entrada do herói: uma vez por visita, em onda (ordem de leitura, atrasos diferentes por importância). */
+.lp-entra { animation: lp-sobe 600ms var(--curva) both; animation-delay: var(--atraso, 0ms); }
+@keyframes lp-sobe { from { opacity: 0; transform: translateY(14px); } }
+
+/* Celular com a conversa */
+.lp-celular {
+  position: relative; justify-self: center; width: 100%; max-width: 380px;
+  background: #0f1214; border: 1px solid rgba(245, 243, 244, 0.1); border-radius: 28px; padding: 10px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 0 0 6px rgba(245, 243, 244, 0.03);
+  animation: lp-aparece 700ms var(--curva) 120ms both;
+}
+@keyframes lp-aparece { from { opacity: 0; transform: translateY(20px) scale(0.98); } }
+.lp-celular-topo {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 20px 20px 0 0;
+  background: var(--carbon-black); border-bottom: 1px solid rgba(245, 243, 244, 0.06);
+}
+.lp-celular-topo strong { display: block; color: #fff; font-size: 0.95rem; line-height: 1.2; }
+.lp-celular-topo span { color: var(--silver); font-size: 0.78rem; }
+.lp-avatar {
+  flex: 0 0 36px; height: 36px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--mahogany-red); color: #fff; font-weight: 700; font-size: 0.82rem;
+}
+.lp-chat {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px 12px 18px; min-height: 300px;
+  background: #ece5dd; border-radius: 0 0 20px 20px;
+  background-image: radial-gradient(rgba(11, 9, 10, 0.05) 1px, transparent 1px); background-size: 14px 14px;
+}
+.lp-msg {
+  margin: 0; max-width: 84%; padding: 7px 10px 6px; border-radius: 12px; font-size: 0.9rem; line-height: 1.4;
+  color: var(--onyx); box-shadow: 0 1px 1px rgba(11, 9, 10, 0.12);
+  animation: lp-msg 320ms var(--curva) both; animation-delay: var(--atraso, 0ms);
+}
+.lp-msg time { display: block; text-align: right; font-size: 0.68rem; color: #6b6466; margin-top: 2px; }
+.lp-msg.cliente { align-self: flex-start; background: #fff; border-top-left-radius: 4px; transform-origin: left bottom; }
+.lp-msg.iris { align-self: flex-end; background: #ffe3e3; border-top-right-radius: 4px; transform-origin: right bottom; }
+@keyframes lp-msg { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+.lp-aviso-dono {
+  position: absolute; left: -28px; bottom: -22px; display: flex; gap: 10px; align-items: center;
+  padding: 10px 14px; border-radius: 14px; background: #fff; color: var(--onyx);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); max-width: 300px;
+  animation: lp-msg 360ms var(--curva) both; animation-delay: var(--atraso, 0ms);
+}
+.lp-aviso-dono strong { display: block; font-size: 0.86rem; }
+.lp-aviso-dono span { display: block; font-size: 0.8rem; color: var(--texto-2); }
+.lp-ponto { flex: 0 0 10px; height: 10px; border-radius: 99px; background: var(--destaque); box-shadow: 0 0 0 4px rgba(229, 56, 59, 0.18); }
+
+/* Números ---------------------------------------------------------------------------------------- */
+.lp-faixa-numeros { background: var(--carbon-black); color: var(--white-smoke); border-top: 1px solid rgba(245, 243, 244, 0.06); }
+.lp-numeros { display: grid; grid-template-columns: repeat(3, 1fr); }
+.lp-numeros > div { padding: 26px 20px; display: flex; flex-direction: column; gap: 2px; }
+.lp-numeros > div + div { border-left: 1px solid rgba(245, 243, 244, 0.08); }
+.lp-numeros strong { font-size: 1.6rem; letter-spacing: -0.02em; color: #fff; font-variant-numeric: tabular-nums; }
+.lp-numeros span { color: var(--silver); font-size: 0.92rem; }
+
+/* Seções ----------------------------------------------------------------------------------------- */
+.lp-secao { padding: clamp(56px, 8vw, 96px) 0; scroll-margin-top: 64px; }
+.lp-secao-clara { background: var(--white-smoke); }
+.lp-sobretitulo {
+  margin: 0 0 8px; color: var(--acao); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.lp-secao h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); line-height: 1.15; letter-spacing: -0.025em; font-weight: 750; margin: 0 0 14px; max-width: 24ch; }
+.lp-intro { color: var(--texto-2); font-size: 1.05rem; line-height: 1.6; max-width: 62ch; margin-bottom: 0; }
+.lp-estreito { max-width: 820px; }
+
+.lp-passos { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: passo; }
+.lp-passos li { position: relative; padding: 24px; border: 1px solid var(--linha); border-radius: 16px; background: var(--superficie); }
+.lp-num {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; margin-bottom: 16px;
+  background: var(--escuro); color: #fff; font-weight: 750;
+}
+.lp-passos h3, .lp-recurso h3 { font-size: 1.08rem; letter-spacing: -0.01em; margin: 0 0 6px; }
+.lp-passos p, .lp-recurso p { color: var(--texto-2); margin: 0; line-height: 1.55; }
+
+.lp-recursos { margin-top: 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.lp-recurso {
+  position: relative; padding: 22px 22px 22px 24px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px;
+}
+.lp-recurso::before {
+  content: ""; position: absolute; left: 0; top: 22px; width: 3px; height: 22px; border-radius: 0 3px 3px 0; background: var(--destaque);
+}
+
+/* Preço */
+.lp-preco-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: clamp(32px, 6vw, 80px); align-items: center; }
+.lp-plano {
+  padding: 30px; border-radius: 20px; color: var(--white-smoke);
+  background:
+    radial-gradient(500px 260px at 100% 0%, rgba(164, 22, 26, 0.4), transparent 60%),
+    var(--carbon-black);
+  box-shadow: var(--sombra-alta);
+}
+.lp-plano-nome { margin: 0 0 6px; color: var(--silver); font-weight: 650; font-size: 0.92rem; }
+.lp-plano-valor { margin: 0; display: flex; align-items: baseline; gap: 4px; }
+.lp-plano-valor strong { font-size: 3rem; letter-spacing: -0.03em; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
+.lp-plano-valor span { color: var(--silver); font-size: 1rem; }
+.lp-plano-teste { margin: 10px 0 20px; color: #ffd0d0; font-weight: 600; font-size: 0.94rem; }
+.lp-plano ul { list-style: none; margin: 0 0 24px; padding: 18px 0 0; border-top: 1px solid rgba(245, 243, 244, 0.1); display: grid; gap: 10px; }
+.lp-plano li { position: relative; padding-left: 26px; color: var(--dust-grey); }
+.lp-plano li::before {
+  content: ""; position: absolute; left: 2px; top: 0.42em; width: 12px; height: 7px;
+  border-left: 2px solid var(--destaque); border-bottom: 2px solid var(--destaque); transform: rotate(-45deg);
+}
+.lp-plano-rodape { margin: 12px 0 0; color: var(--silver); font-size: 0.85rem; text-align: center; }
+
+/* Dúvidas */
+.lp-duvidas { margin-top: 28px; display: grid; gap: 10px; }
+.lp-duvidas details { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; }
+.lp-duvidas summary {
+  cursor: pointer; list-style: none; padding: 16px 48px 16px 18px; font-weight: 650; position: relative;
+}
+.lp-duvidas summary::-webkit-details-marker { display: none; }
+.lp-duvidas summary::after {
+  content: ""; position: absolute; right: 20px; top: 50%; width: 8px; height: 8px; margin-top: -6px;
+  border-right: 2px solid var(--texto-2); border-bottom: 2px solid var(--texto-2); transform: rotate(45deg);
+  transition: transform 0.2s var(--curva);
+}
+.lp-duvidas details[open] summary::after { transform: rotate(-135deg); margin-top: -2px; }
+.lp-duvidas details p { padding: 0 18px 16px; margin: 0; color: var(--texto-2); line-height: 1.6; }
+
+/* Chamada final */
+.lp-final {
+  color: #fff; padding: clamp(48px, 7vw, 80px) 0;
+  background: linear-gradient(120deg, var(--dark-garnet) 0%, var(--mahogany-red) 55%, var(--mahogany-red-2) 100%);
+}
+.lp-final-dentro { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.lp-final h2 { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); letter-spacing: -0.02em; max-width: 30ch; line-height: 1.2; }
+.lp-final .botao.destaque { background: #fff; border-color: #fff; color: var(--dark-garnet); }
+.lp-final .botao.destaque:hover { background: var(--white-smoke); border-color: var(--white-smoke); color: var(--onyx); }
+
+/* Telas menores ---------------------------------------------------------------------------------- */
+@media (max-width: 980px) {
+  .lp-nav { display: none; }
+  .lp-heroi-grade, .lp-preco-grade { grid-template-columns: 1fr; }
+  .lp-celular { margin-top: 8px; }
+  .lp-recursos { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 680px) {
+  .lp-passos, .lp-recursos, .lp-numeros { grid-template-columns: 1fr; }
+  .lp-numeros > div + div { border-left: 0; border-top: 1px solid rgba(245, 243, 244, 0.08); }
+  .lp-aviso-dono { left: 8px; right: 8px; bottom: -28px; max-width: none; }
+  .lp-cta .botao { flex: 1 1 100%; }
+}

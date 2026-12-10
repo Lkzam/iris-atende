@@ -13,6 +13,7 @@ marca, remarca e cancela, manda lembrete e avisa a equipe. O dono acompanha tudo
 [![Supabase](https://img.shields.io/badge/Supabase_·_Postgres-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![Claude](https://img.shields.io/badge/Claude_Haiku_5.5-D97757?logo=anthropic&logoColor=white)](https://www.anthropic.com)
 [![Testes](https://img.shields.io/badge/testes-197_passando-2e9e5b)](#testes)
+[![Licença](https://img.shields.io/badge/licença-todos_os_direitos_reservados-e5383b)](LICENSE)
 [![Vercel](https://img.shields.io/badge/no_ar_na-Vercel-000000?logo=vercel&logoColor=white)](https://iris-atende.vercel.app)
 
 [**Ver o site**](https://iris-atende.vercel.app) · [Vídeo](#vídeo) · [Funcionalidades](#funcionalidades) ·
@@ -305,3 +306,9 @@ tests/                                  unidade e banco (PGlite)
 
 O [ZapFlow](https://github.com/matheusmongarde/zapflow) (MIT) serviu de referência para o debounce de mensagens, o modo
 humano/IA por conversa e o formato do webhook da Evolution. O resto foi escrito para multiempresa e agendamento.
+
+## Licença
+
+© 2026 Nova Iris. **Todos os direitos reservados.** O código está público só para consulta (portfólio): não é código
+aberto, e copiar, modificar, redistribuir ou usar este projeto, no todo ou em parte, depende de autorização por escrito.
+Detalhes em [LICENSE](LICENSE).

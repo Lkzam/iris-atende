@@ -1,0 +1,30 @@
+Copyright (c) 2026 Nova Iris. Todos os direitos reservados.
+
+Este repositório é público apenas para consulta, como portfólio. Ele NÃO é software livre
+nem de código aberto, e nenhuma licença de uso é concedida.
+
+Sem autorização prévia e por escrito da Nova Iris, é proibido:
+
+  - copiar, reproduzir ou redistribuir este código, no todo ou em parte;
+  - modificar, adaptar ou criar obras derivadas a partir dele;
+  - usá-lo, hospedá-lo ou oferecê-lo como serviço, com ou sem fins comerciais;
+  - usar o nome "Iris Atende", a marca, os textos ou o visual do produto.
+
+É permitido apenas ver e ler o código no GitHub, para avaliar o trabalho do autor
+(por exemplo, em processos seletivos). Bifurcações (forks) criadas pela interface do
+GitHub não dão nenhum direito além desse.
+
+O código é fornecido "no estado em que se encontra", sem garantia de qualquer tipo.
+
+Trechos de terceiros mantêm as próprias licenças: as dependências listadas em
+package.json e o projeto ZapFlow (MIT), usado como referência, conforme o README.
+
+Para pedir autorização ou licenciamento, entre em contato pelo GitHub (@Lkzam).
+
+---
+
+Copyright (c) 2026 Nova Iris. All rights reserved.
+
+This repository is public for viewing only, as a portfolio. It is NOT free or open-source
+software and no license is granted. Copying, modifying, redistributing, hosting or using
+this code, in whole or in part, requires prior written permission from Nova Iris.

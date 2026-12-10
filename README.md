@@ -1,13 +1,58 @@
+<div align="center">
+
+<img src="src/app/icon.svg" width="72" alt="Logo do Iris Atende" />
+
 # Iris Atende
 
-**Atendente de WhatsApp com IA que agenda horários de verdade** para salões, clínicas odontológicas e outros negócios com agenda.
-SaaS multiempresa: cada empresa conecta o próprio número por QR Code, cadastra serviços, profissionais e horários, e a IA
-conversa com os clientes, consulta a disponibilidade, marca, remarca e cancela, pergunta a forma de pagamento, avisa a equipe
-e grava no Google Agenda. Cada mensagem também é **classificada em JSON** (categoria, prioridade, assunto) e o que precisa de
-uma pessoa vira **alerta no painel**.
+**Recepcionista de WhatsApp com IA que agenda horários de verdade.**<br/>
+SaaS multiempresa para salões, barbearias, clínicas e estúdios: a IA conversa com o cliente, consulta a agenda,
+marca, remarca e cancela, manda lembrete e avisa a equipe. O dono acompanha tudo por um painel.
 
-> Em produção em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de ponta a ponta com WhatsApp real
-> (Evolution API) e Google Agenda.
+[![Next.js](https://img.shields.io/badge/Next.js_16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Supabase](https://img.shields.io/badge/Supabase_·_Postgres-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
+[![Claude](https://img.shields.io/badge/Claude_Haiku_5.5-D97757?logo=anthropic&logoColor=white)](https://www.anthropic.com)
+[![Testes](https://img.shields.io/badge/testes-197_passando-2e9e5b)](#testes)
+[![Vercel](https://img.shields.io/badge/no_ar_na-Vercel-000000?logo=vercel&logoColor=white)](https://iris-atende.vercel.app)
+
+[**Ver o site**](https://iris-atende.vercel.app) · [Vídeo](#vídeo) · [Funcionalidades](#funcionalidades) ·
+[Arquitetura](#como-funciona) · [Decisões técnicas](#perguntas-que-o-projeto-responde)
+
+</div>
+
+## Vídeo
+
+<!-- VIDEO: arraste o arquivo "Iris Atende Anuncio.mp4" para esta linha pelo editor do GitHub (ver o PR/commit). -->
+
+> Vídeo de lançamento de 30 s feito em código (motion design com React, sem editor de vídeo).
+
+## Em produção
+
+Rodando em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de ponta a ponta com **WhatsApp real**
+(Evolution API numa VPS com Nginx e HTTPS), **Google Agenda** e **cobrança mensal pelo Asaas**.
+
+| | |
+| --- | --- |
+| **Multiempresa de verdade** | Cada empresa só enxerga os próprios dados (RLS no Postgres), identificada pelo segredo do canal, nunca pelo texto do cliente. |
+| **Agenda sem conflito** | Marcação atômica no banco (constraint de exclusão + idempotência): dois clientes nunca caem no mesmo horário. |
+| **IA com ferramentas** | O Claude consulta horários e grava na agenda por *tool use*; prompt de segurança fixo; classificador separado com JSON validado. |
+| **Nada se perde** | Webhook grava antes de chamar a IA; fila sem serviço extra, retentativa com espera crescente e reenvio pelo WhatsApp. |
+| **Medido, não achado** | 50 mensagens rotuladas à mão, acurácia/F1/matriz de confusão a cada mudança de prompt; custo de IA por empresa. |
+| **Testado** | 197 testes (unidade + banco real em memória com PGlite): concorrência, isolamento entre empresas, webhooks, cobrança. |
+
+## Funcionalidades
+
+| Para o cliente final (no WhatsApp) | Para a empresa (no painel) |
+| --- | --- |
+| Tira dúvidas de serviços, preços e horários, 24 h | Conversas em tempo real; assume quando quiser e a IA pausa |
+| Oferece horários livres e marca na hora | Agenda por profissional + sincronia com o Google Agenda |
+| Remarca e cancela dentro das regras da empresa | Mapa do atendimento: fluxo visual com blocos editáveis |
+| Escolhe Pix pela conversa ou pagar no local | Alertas por prioridade (reclamação, cobrança, pedido de pessoa) |
+| Recebe lembrete e confirma presença respondendo | Simulador para testar a IA antes de ligar no WhatsApp |
+| É avisado que o atendimento é automatizado (LGPD) | Relatório do mês, tela da equipe para TV, até 10 logins |
+| | Assinatura com teste grátis (Asaas), teto de gasto de IA, aviso de WhatsApp caído |
+
+## Telas
 
 ![Testar a IA: a resposta e a classificação em JSON da mensagem "fui cobrado duas vezes"](docs/img/simulador.png)
 
@@ -180,7 +225,8 @@ Não. O agendamento é uma função do banco (`criar_agendamento`) com **constra
 ## Stack
 
 Next.js 16 (App Router, server actions) · TypeScript · Supabase (Postgres, Auth, RLS, pg_cron) · Claude Haiku 5.5
-(`@anthropic-ai/sdk`) · Evolution API v2 · Google Calendar API · zod · Vitest + PGlite · Vercel.
+(`@anthropic-ai/sdk`) · Evolution API v2 (Docker, Nginx, VPS) · Google Calendar API · Asaas (assinaturas) · SMTP · zod ·
+Vitest + PGlite · Vercel.
 
 ## Testes
 
@@ -192,7 +238,8 @@ npx tsc --noEmit && npm run lint && npm run build
 
 Cobrem: agendamento atômico e concorrência, isolamento entre empresas (RLS), validação do webhook, idempotência,
 disponibilidade com fuso, regras de fluxo e de pagamento, prompt (injeção pelo texto da empresa), classificador com cliente
-falso, retentativa quando a IA cai e as métricas da avaliação.
+falso, retentativa quando a IA cai, fila de reenvio, lembretes, assinatura e webhook do Asaas, teto de gasto e as métricas
+da avaliação (197 testes).
 
 ## Rodando localmente
 
@@ -236,6 +283,8 @@ src/app/painel/*                        painel da empresa (alertas, conversas, a
 src/app/equipe                          tela da equipe para TV/PC
 src/lib/agente/                         prompt fixo, ferramentas, loop do Claude e classificador
 src/lib/atendimento/                    worker, resiliência, regras de fluxo, operações de agenda, avisos, Google
+src/lib/assinatura/                     assinatura (Asaas), teste grátis, tolerância e teto de gasto de IA
+src/lib/relatorio/                      contas do relatório do mês
 src/lib/avaliacao/metricas.ts           métricas da avaliação
 evals/                                  50 casos rotulados, executor e resultados
 supabase/migrations/                    esquema, RLS e funções atômicas

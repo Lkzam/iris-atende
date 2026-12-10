@@ -53,6 +53,7 @@ function operacoesFalsas(sobrescrever: Partial<Operacoes> = {}) {
     meusAgendamentos: registra("meus_agendamentos", { ok: true, agendamentos: [] }),
     remarcar: registra("remarcar", { ok: true }),
     cancelar: registra("cancelar", { ok: true }),
+    confirmarPresenca: registra("confirmar_presenca", { ok: true }),
     chamarAtendente: registra("chamar_atendente", { ok: true }),
     ...sobrescrever,
   };
@@ -94,6 +95,29 @@ describe("montarMensagens", () => {
 
   it("não responde se a última mensagem não é do cliente", () => {
     expect(montarMensagens([{ autor: "cliente", texto: "oi" }, { autor: "ia", texto: "olá" }])).toEqual([]);
+  });
+
+  it("conversa que nasceu com o lembrete: o lembrete vai junto da 1ª resposta do cliente", () => {
+    const m = montarMensagens([
+      { autor: "lembrete", texto: "Lembrete: corte amanhã às 14:00. Pode confirmar?" },
+      { autor: "cliente", texto: "confirmo" },
+    ]);
+    expect(m).toHaveLength(1);
+    expect(m[0].role).toBe("user");
+    expect(String(m[0].content)).toContain("[lembrete automático que o sistema enviou ao cliente]");
+    expect(String(m[0].content)).toContain("corte amanhã às 14:00");
+    expect(String(m[0].content)).toMatch(/\[resposta do cliente\]\nconfirmo$/);
+  });
+
+  it("lembrete no meio da conversa entra como mensagem do lado da empresa, marcada", () => {
+    const m = montarMensagens([
+      { autor: "cliente", texto: "quero marcar" },
+      { autor: "ia", texto: "Marcado!" },
+      { autor: "lembrete", texto: "Lembrete do seu horário" },
+      { autor: "cliente", texto: "preciso remarcar" },
+    ]);
+    expect(m.map((x) => x.role)).toEqual(["user", "assistant", "user"]);
+    expect(String(m[1].content)).toContain("[lembrete automático que o sistema enviou ao cliente]\nLembrete do seu horário");
   });
 });
 

@@ -113,10 +113,10 @@ export default async function Conversa({ params }: { params: Promise<{ id: strin
         </form>
         <div className="conversa">
           {(mensagens ?? []).map((m) => (
-            <div key={m.id} className={`balao ${m.autor === "sistema" ? "ia" : m.autor}`}>
+            <div key={m.id} className={`balao ${m.autor === "sistema" || m.autor === "lembrete" ? "ia" : m.autor}`}>
               {m.texto}
               <span className="meta">
-                {m.autor === "ia" ? "IA · " : m.autor === "humano" ? "Atendente · " : ""}
+                {m.autor === "ia" ? "IA · " : m.autor === "humano" ? "Atendente · " : m.autor === "lembrete" ? "Lembrete automático · " : ""}
                 {formatarDataHora(new Date(m.criado_em), fuso)}
                 {m.status === "erro" ? ` · não enviada${m.erro ? `: ${m.erro}` : ""}` : ""}
                 {m.status === "ignorada" ? " · IA não respondeu" : ""}

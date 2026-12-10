@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     ".next-quebrado-*/**", // build antigo corrompido pelo disco D: (apagar depois do chkdsk)
+    "node_modules-quebrado-*/**", // idem, dependências corrompidas
     "out/**",
     "build/**",
     "next-env.d.ts",

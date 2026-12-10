@@ -10,15 +10,31 @@ const MAX_HISTORICO = 30; // mensagens antigas enviadas à IA (controle de custo
 export const RESPOSTA_DE_SEGURANCA =
   "Desculpe, não consegui concluir agora. Vou chamar uma pessoa da equipe para te ajudar. 🙏";
 
-/** Converte o histórico do banco em mensagens da API. Começa sempre pelo cliente. */
+const PREFIXO_LEMBRETE = "[lembrete automático que o sistema enviou ao cliente]";
+
+/**
+ * Converte o histórico do banco em mensagens da API. Começa sempre pelo cliente.
+ * Lembrete enviado ANTES da primeira mensagem do cliente (conversa que nasceu com o lembrete) vai junto da
+ * primeira mensagem dele, como contexto: é a isso que ele está respondendo.
+ */
 export function montarMensagens(historico: MensagemHistorico[]): Anthropic.Beta.BetaMessageParam[] {
   const recentes = historico.filter((m) => m.autor !== "sistema" && m.texto.trim()).slice(-MAX_HISTORICO);
   const inicio = recentes.findIndex((m) => m.autor === "cliente");
   if (inicio < 0) return [];
+  const lembreteAntes = recentes
+    .slice(0, inicio)
+    .filter((m) => m.autor === "lembrete")
+    .at(-1);
   const mensagens: Anthropic.Beta.BetaMessageParam[] = [];
-  for (const m of recentes.slice(inicio)) {
+  for (const [i, m] of recentes.slice(inicio).entries()) {
     const papel = m.autor === "cliente" ? "user" : "assistant";
-    const texto = m.autor === "humano" ? `[resposta de um atendente da equipe]\n${m.texto}` : m.texto;
+    let texto =
+      m.autor === "humano"
+        ? `[resposta de um atendente da equipe]\n${m.texto}`
+        : m.autor === "lembrete"
+          ? `${PREFIXO_LEMBRETE}\n${m.texto}`
+          : m.texto;
+    if (i === 0 && lembreteAntes) texto = `${PREFIXO_LEMBRETE}\n${lembreteAntes.texto}\n\n[resposta do cliente]\n${texto}`;
     const ultima = mensagens[mensagens.length - 1];
     if (ultima?.role === papel) {
       ultima.content = `${ultima.content as string}\n${texto}`; // junta mensagens seguidas do mesmo lado
@@ -43,7 +59,7 @@ export interface EntradaAgente {
 export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente | null> {
   const mensagens = montarMensagens(e.historico);
   if (mensagens.length === 0) return null;
-  const primeiraResposta = !e.historico.some((m) => m.autor === "ia");
+  const primeiraResposta = !e.historico.some((m) => m.autor === "ia" || m.autor === "lembrete");
 
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
     { type: "text", text: REGRAS_FIXAS },

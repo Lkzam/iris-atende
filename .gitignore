@@ -16,6 +16,7 @@
 # next.js
 /.next/
 /.next-quebrado-*/
+/node_modules-quebrado-*/
 /out/
 
 # production

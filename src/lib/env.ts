@@ -28,6 +28,12 @@ const esquema = {
   ASAAS_SANDBOX: z.enum(["true", "false"]).default("false"),
   // Token que o Asaas manda no header asaas-access-token do webhook (definido no painel do Asaas).
   ASAAS_WEBHOOK_TOKEN: z.string().trim().min(16),
+  // E-mail que o sistema manda (WhatsApp caído). Gmail: smtp.gmail.com, 465, e a SENHA DE APP (não a senha normal).
+  SMTP_HOST: z.string().trim().min(3),
+  SMTP_PORTA: z.coerce.number().int().default(465),
+  SMTP_USUARIO: z.string().trim().min(3),
+  SMTP_SENHA: z.string().min(4),
+  EMAIL_REMETENTE: z.string().trim().default(""),
 } as const;
 
 type Esquema = typeof esquema;

@@ -4,6 +4,7 @@ import { exigirEmpresa } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { segredoAleatorio, sha256 } from "@/lib/cripto";
 import { configEvolution } from "@/lib/atendimento/envio";
+import { mudancaDeConexao } from "@/lib/atendimento/queda";
 import { criarInstancia, configurarWebhook, desconectar, estadoConexao, obterQrCode } from "@/lib/whatsapp/evolution";
 import { contaGoogleDaEmpresa } from "@/lib/google/conta";
 import { listarCalendarios } from "@/lib/google/calendario";
@@ -17,7 +18,7 @@ function urlWebhook(token: string) {
 async function canalWhatsApp(empresaId: string) {
   const { data } = await supabaseAdmin()
     .from("canais")
-    .select("id, instancia, status, numero")
+    .select("id, instancia, status, numero, desconectado_em, queda_avisada_em")
     .eq("empresa_id", empresaId)
     .eq("tipo", "evolution")
     .eq("ativo", true)
@@ -72,7 +73,7 @@ async function desconectarWhatsApp() {
   } catch (e) {
     console.error("[conexoes] logout", e);
   }
-  await supabaseAdmin().from("canais").update({ status: "desconectado", numero: null }).eq("id", canal.id);
+  await supabaseAdmin().from("canais").update({ status: "desconectado", numero: null, desconectado_em: null, queda_avisada_em: null }).eq("id", canal.id); // saiu de propósito: sem e-mail de queda
   revalidatePath("/painel/conexoes");
 }
 
@@ -111,7 +112,7 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
   if (canal && evolutionPronta) {
     try {
       estado = await estadoConexao(configEvolution(), canal.instancia);
-      if (estado !== canal.status) await supabaseAdmin().from("canais").update({ status: estado }).eq("id", canal.id);
+      if (estado !== canal.status) await supabaseAdmin().from("canais").update(mudancaDeConexao(canal, estado, new Date())).eq("id", canal.id);
       // Só lê o QR de uma conexão que já está esperando a leitura. Com a conexão fechada, pedir o QR abriria
       // outra conexão (era o que derrubava o "Desconectar" e duplicava conexões com a tela atualizando a cada 5 s).
       if (estado === "conectando") qr = (await obterQrCode(configEvolution(), canal.instancia)).imagem;

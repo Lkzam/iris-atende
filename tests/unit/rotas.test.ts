@@ -39,6 +39,12 @@ vi.mock("@/lib/atendimento/worker", () => ({
 vi.mock("@/lib/atendimento/avisos", () => ({ reenviarAvisosPendentes: async () => 2 }));
 vi.mock("@/lib/atendimento/reenvio", () => ({ reenviarRespostasPendentes: async () => 4 }));
 vi.mock("@/lib/atendimento/sincronizacao", () => ({ sincronizarPendentes: async () => 3 }));
+vi.mock("@/lib/atendimento/lembretes", () => ({ enviarLembretes: async () => 5 }));
+vi.mock("@/lib/atendimento/queda-aviso", () => ({
+  avisarQuedasDeWhatsApp: async () => {
+    throw new Error("SMTP fora do ar");
+  },
+}));
 vi.mock("next/server", () => ({ after: (fn: () => Promise<void>) => estado.agendados.push(fn) }));
 
 const { POST } = await import("@/app/api/webhooks/evolution/[token]/route");
@@ -134,6 +140,8 @@ describe("webhook da Evolution", () => {
     expect(r.status).toBe(200);
     const atualizacao = estado.consultas.find((q) => q.update);
     expect(atualizacao?.update).toMatchObject({ status: "desconectado" });
+    // Estava conectado: guarda a hora da queda (a varredura avisa por e-mail se não voltar).
+    expect(atualizacao?.update).toHaveProperty("desconectado_em");
     expect(atualizacao?.filtros).toContainEqual(["id", "canal-1"]);
   });
 });
@@ -148,9 +156,9 @@ describe("varredura (cron)", () => {
     expect((await chamar(process.env.CRON_SECRET)).status).toBe(401); // sem o "Bearer "
   });
 
-  it("com o segredo: roda as quatro filas", async () => {
+  it("com o segredo: roda todas as filas; uma falhar não derruba as outras", async () => {
     const r = await chamar(`Bearer ${process.env.CRON_SECRET}`);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true, conversas: 1, respostas: 4, avisos: 2, agenda: 3 });
+    expect(await r.json()).toEqual({ ok: true, conversas: 1, respostas: 4, avisos: 2, agenda: 3, lembretes: 5, quedas: -1 });
   });
 });

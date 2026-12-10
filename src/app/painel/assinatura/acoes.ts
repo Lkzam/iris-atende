@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { exigirEmpresa } from "@/lib/supabase/servidor";
+import { exigirDono, exigirEmpresa } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { temEnv } from "@/lib/env";
 import { cancelarAssinatura, criarAssinatura, criarCliente } from "@/lib/assinatura/asaas";
@@ -77,7 +77,7 @@ export async function jaPaguei() {
 
 /** O próprio cliente cancela a cobrança recorrente. Os dias já pagos continuam valendo até o fim. */
 export async function cancelarMinhaAssinatura() {
-  const s = await exigirEmpresa();
+  const s = await exigirDono(); // só o dono cancela
   const sb = supabaseAdmin();
   const { data: a } = await sb.from("assinaturas").select("asaas_subscription_id").eq("empresa_id", s.empresaId).single();
   if (!a?.asaas_subscription_id) redirect("/painel/assinatura");

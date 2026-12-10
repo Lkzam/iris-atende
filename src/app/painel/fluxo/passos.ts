@@ -111,6 +111,21 @@ export const PASSOS = {
       { href: "/painel/conexoes", texto: "Conectar o Google Agenda" },
     ],
   },
+  lembrete: {
+    titulo: "Lembrete do horário",
+    descricao:
+      "Antes do horário, o sistema manda uma mensagem no WhatsApp do cliente lembrando o serviço, o profissional, o dia e a hora, e pede para confirmar. Se ele responder, a IA confirma a presença, remarca ou cancela.",
+    campos: [
+      { tipo: "liga", nome: "lembrete_ativo", rotulo: "Mandar lembrete antes do horário" },
+      { tipo: "opcoes", nome: "lembrete_horas", rotulo: "Quanto tempo antes", opcoes: [2, 12, 24, 48], sufixo: "h" },
+    ],
+    fixas: [
+      "Só manda das 7h às 21h. Quem agendou há pouco tempo não recebe lembrete logo em seguida.",
+      "Se o cliente remarcar, ele recebe o lembrete do horário novo.",
+      "Na Agenda aparece quem já recebeu o lembrete e quem confirmou.",
+    ],
+    links: [{ href: "/painel/agenda", texto: "Ver a agenda" }],
+  },
   ja_tem: {
     titulo: "Acha o horário do cliente",
     descricao: "Quando o cliente quer mudar algo, a IA procura os agendamentos feitos por aquele número de WhatsApp.",

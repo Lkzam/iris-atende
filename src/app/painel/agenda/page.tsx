@@ -89,7 +89,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
     sb.from("empresas").select("fuso").eq("id", s.empresaId).single(),
     sb
       .from("agendamentos")
-      .select("id, periodo, status, preco_centavos, origem, forma_pagamento, pagamento_confirmado_em, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
+      .select("id, periodo, status, preco_centavos, origem, forma_pagamento, pagamento_confirmado_em, lembrete_enviado_em, lembrete_erro, cliente_confirmou_em, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
       .eq("empresa_id", s.empresaId)
       .overlaps("periodo", `[${inicio.toISOString()},${fim.toISOString()})`)
       .limit(500),
@@ -191,6 +191,17 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                         {a.forma_pagamento === "presencial" ? " · paga no local" : ""}
                         {a.google_sync === "erro" ? ` · Google: ${a.google_erro ?? "erro"}` : ""}
                       </div>
+                      {a.status === "confirmado" && (a.cliente_confirmou_em || a.lembrete_enviado_em || a.lembrete_erro) && (
+                        <div className="sutil">
+                          {a.cliente_confirmou_em ? (
+                            <span className="selo ok">Cliente confirmou</span>
+                          ) : a.lembrete_enviado_em ? (
+                            <>⏰ Lembrete enviado {DateTime.fromISO(a.lembrete_enviado_em, { zone: fuso }).toFormat("dd/MM 'às' HH:mm")}, sem resposta ainda</>
+                          ) : (
+                            <>⏰ Lembrete não saiu: {a.lembrete_erro}</>
+                          )}
+                        </div>
+                      )}
                       {a.forma_pagamento === "pix" && a.status !== "cancelado" && (
                         <form action={pixRecebido} className="linha-pix">
                           <input type="hidden" name="id" value={a.id} />

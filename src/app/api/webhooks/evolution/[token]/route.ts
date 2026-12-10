@@ -6,6 +6,7 @@ import { lerWebhookEvolution } from "@/lib/whatsapp/evolution";
 import { registrarMensagem } from "@/lib/atendimento/entrada";
 import { processarConversa } from "@/lib/atendimento/worker";
 import type { Canal } from "@/lib/atendimento/envio";
+import { mudancaDeConexao } from "@/lib/atendimento/queda";
 
 // Tempo para o debounce (esperar o cliente terminar de digitar) + resposta da IA.
 export const maxDuration = 120;
@@ -21,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const sb = supabaseAdmin();
   const { data: canal } = await sb
     .from("canais")
-    .select("id, empresa_id, tipo, instancia, status, numero, ativo")
+    .select("id, empresa_id, tipo, instancia, status, numero, ativo, desconectado_em, queda_avisada_em")
     .eq("webhook_token_hash", sha256(token))
     .maybeSingle();
   if (!canal || !canal.ativo) return new Response("não autorizado", { status: 401 });
@@ -39,9 +40,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   }
 
   if (evento.tipo === "conexao") {
+    // Guarda quando caiu (a varredura avisa por e-mail se não voltar em 5 min).
     await sb
       .from("canais")
-      .update({ status: evento.estado, ...(evento.numero ? { numero: evento.numero } : {}) })
+      .update({ ...mudancaDeConexao(canal, evento.estado, new Date()), ...(evento.numero ? { numero: evento.numero } : {}) })
       .eq("id", canal.id);
     return Response.json({ ok: true });
   }

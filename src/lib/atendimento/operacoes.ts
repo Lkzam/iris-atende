@@ -414,6 +414,27 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
       return { ok: true, cancelado: { ...nomes, quando } };
     },
 
+    async confirmarPresenca({ agendamento_id }) {
+      const { data: atual } = await sb
+        .from("agendamentos")
+        .select("periodo, status")
+        .eq("empresa_id", empresa)
+        .eq("cliente_id", ctx.clienteId)
+        .eq("id", agendamento_id)
+        .maybeSingle();
+      if (!atual || atual.status !== "confirmado") return { ok: false, erro: "Agendamento não encontrado para este cliente." };
+      const quando = formatarDataHora(lerPeriodo(atual.periodo as string).inicio, ctx.fuso);
+      if (ctx.simulacao) return { ok: true, presenca_confirmada: { quando } };
+      const { error } = await sb
+        .from("agendamentos")
+        .update({ cliente_confirmou_em: new Date().toISOString() })
+        .eq("empresa_id", empresa)
+        .eq("cliente_id", ctx.clienteId)
+        .eq("id", agendamento_id);
+      if (error) throw error;
+      return { ok: true, presenca_confirmada: { quando } };
+    },
+
     async chamarAtendente({ motivo }) {
       if (ctx.simulacao) return { ok: true };
       await sb.from("conversas").update({ modo: "humano" }).eq("empresa_id", empresa).eq("id", ctx.conversaId);

@@ -121,7 +121,7 @@ export async function TelaAssinatura({ conferido, criada, cancelada }: { conferi
                     Já paguei, conferir
                   </button>
                 </form>
-                <BotaoCancelar ate={DATA.format(st.bloqueiaEm)} />
+                {s.papel === "dono" && <BotaoCancelar ate={DATA.format(st.bloqueiaEm)} />}
               </div>
             </>
           )}

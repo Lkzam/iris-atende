@@ -54,6 +54,15 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   O cliente vê só a porcentagem. Isenta não tem teto. Sem leitura (migração não rodada) → libera.
 - **Conexão do WhatsApp**: `/instance/connect` com a conexão `close` ABRE outra conexão na Evolution. A tela só lê o QR
   quando está `conectando`; só o botão pede o QR com a conexão fechada.
+- **Lembrete** (`src/lib/atendimento/lembrete.ts` + `lembretes.ts`, migração 0011): varredura manda `config_ia.lembrete_horas`
+  antes (2/12/24/48, padrão 24, só 7h–21h), autor `lembrete` na conversa; a IA confirma com `confirmar_presenca`
+  (`agendamentos.cliente_confirmou_em`). Remarcar zera o lembrete (trigger). Fila = função `lembretes_a_enviar` (só service_role).
+- **WhatsApp caído** (`src/lib/atendimento/queda.ts` + `queda-aviso.ts`): `canais.desconectado_em` quando cai estando conectado;
+  passou 5 min → e-mail uma vez (`queda_avisada_em`) para `email_aviso` + donos; faixa vermelha no painel. Desconectar de propósito não avisa.
+  E-mail do sistema = SMTP (`src/lib/email/enviar.ts`, Gmail com senha de app); sem SMTP, só o painel.
+- **Senha e equipe**: "Esqueci minha senha" e convites caem em `/auth/redefinir` → `/nova-senha`. Convite (só o dono, `/painel/usuarios`,
+  até 10) usa `generateLink` + e-mail próprio; papel `atendente` não convida nem cancela assinatura. Um login = uma empresa.
+- **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`).
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho

@@ -48,6 +48,18 @@ Passo a passo no README, seção "Google Agenda". Sem ele, a agenda funciona pel
 5. Preço, dias de teste e de tolerância: no painel central (xmlbot-admin → Iris Atende). Padrão: R$ 99, 7 dias, 5 dias.
 6. Teste no sandbox antes, se quiser: `ASAAS_SANDBOX=true` com uma chave do sandbox.
 
+## 6c. Lembrete, WhatsApp caído, esqueci a senha e equipe
+1. Rode `supabase/migrations/20261209000011_lembrete_queda_equipe.sql` no SQL Editor.
+2. E-mail do sistema (avisa quando o WhatsApp da empresa cai e manda os convites da equipe): crie um Gmail só do Iris,
+   ligue a verificação em 2 etapas e gere uma **senha de app** em myaccount.google.com/apppasswords.
+   Na Vercel: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORTA=465`, `SMTP_USUARIO` (o Gmail), `SMTP_SENHA` (a senha de app),
+   `EMAIL_REMETENTE=Iris Atende <o-gmail>`. Redeploy. Sem isso tudo funciona, mas o aviso de queda fica só no painel e não dá para convidar.
+3. **Supabase → Authentication → Emails → SMTP Settings**: o mesmo Gmail (host `smtp.gmail.com`, porta 465, usuário, senha de app).
+   O envio padrão do Supabase só entrega para e-mails da equipe do projeto: sem isso, "Esqueci minha senha" não chega nos clientes.
+4. **Supabase → Authentication → URL Configuration → Redirect URLs**: adicione `https://SEU-APP/auth/redefinir`.
+5. (Recomendado) **Authentication → Emails → Templates → Reset password**: troque o link por
+   `{{ .SiteURL }}/auth/redefinir?token_hash={{ .TokenHash }}&type=recovery` (funciona mesmo se abrir o e-mail no celular).
+
 ## 7. Primeiro teste de ponta a ponta (≈ 15 min)
 1. Abra o app → **Criar conta** → confirme o e-mail → cadastre a empresa (nicho salão).
 2. **Testar a IA**: mande "oi", "quanto é o corte?", "tem horário amanhã à tarde?", "pode marcar às 15h, sou a Maria".

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DateTime } from "luxon";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { sair } from "@/app/entrar/acoes";
 import { Marca } from "@/app/Marca";
@@ -18,6 +19,17 @@ export default async function LayoutPainel({ children }: { children: React.React
     .eq("alerta", true)
     .is("resolvido_em", null)
     .limit(100);
+  // WhatsApp que estava conectado e caiu: a IA parou de responder. Faixa vermelha em todas as páginas.
+  const { data: caido } = await sb
+    .from("canais")
+    .select("desconectado_em, empresas(fuso)")
+    .eq("empresa_id", sessao.empresaId)
+    .eq("tipo", "evolution")
+    .eq("ativo", true)
+    .neq("status", "conectado")
+    .not("desconectado_em", "is", null)
+    .limit(1)
+    .maybeSingle();
   const assinatura = await assinaturaDaEmpresa(sessao.empresaId);
   const bloqueada = assinatura?.situacao.estado === "bloqueada";
   const avisoAssinatura = assinatura && !bloqueada ? avisoDoPainel(assinatura.situacao) : null;
@@ -34,7 +46,7 @@ export default async function LayoutPainel({ children }: { children: React.React
         <Link href="/equipe" className="botao atalho-equipe" target="_blank">
           Tela da equipe ↗
         </Link>
-        <Menu alertas={total} />
+        <Menu alertas={total} dono={sessao.papel === "dono"} />
         <form action={sair} className="sair">
           <button type="submit" className="fantasma">
             Sair
@@ -42,6 +54,13 @@ export default async function LayoutPainel({ children }: { children: React.React
         </form>
       </nav>
       <main className="conteudo">
+        {caido && (
+          <Link href="/painel/conexoes" className="faixa-alerta" role="alert">
+            📵 O WhatsApp da empresa desconectou em{" "}
+            {DateTime.fromISO(caido.desconectado_em!, { zone: (caido.empresas as unknown as { fuso: string } | null)?.fuso ?? "America/Sao_Paulo" }).toFormat("dd/MM 'às' HH:mm")}.
+            A IA não está respondendo os clientes. Conectar de novo →
+          </Link>
+        )}
         {altas > 0 && (
           <Link href="/painel/alertas" className="faixa-alerta" role="status">
             ⚠️ {altas === 1 ? "1 atendimento de prioridade alta" : `${altas} atendimentos de prioridade alta`} esperando a equipe. Ver alertas →

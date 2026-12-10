@@ -68,11 +68,12 @@ export interface Operacoes {
   meusAgendamentos(): Promise<ResultadoFerramenta>;
   remarcar(e: { agendamento_id: string; novo_inicio: string; profissional_id?: string | null }): Promise<ResultadoFerramenta>;
   cancelar(e: { agendamento_id: string }): Promise<ResultadoFerramenta>;
+  confirmarPresenca(e: { agendamento_id: string }): Promise<ResultadoFerramenta>;
   chamarAtendente(e: { motivo: string }): Promise<ResultadoFerramenta>;
 }
 
 export interface MensagemHistorico {
-  autor: "cliente" | "ia" | "humano" | "sistema";
+  autor: "cliente" | "ia" | "humano" | "sistema" | "lembrete";
   texto: string;
 }
 

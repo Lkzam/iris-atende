@@ -113,6 +113,13 @@ export const FERRAMENTAS: Ferramenta[] = [
     (ops, e) => ops.cancelar(e),
   ),
   ferramenta(
+    "confirmar_presenca",
+    "Registra que o cliente confirmou que vem ao horário (ex.: respondeu \"confirmo\" ao lembrete). Use só quando ele confirmar claramente.",
+    { agendamento_id: texto("ID vindo de meus_agendamentos.") },
+    z.object({ agendamento_id: uuid }),
+    (ops, e) => ops.confirmarPresenca(e),
+  ),
+  ferramenta(
     "chamar_atendente",
     "Passa a conversa para uma pessoa da equipe e pausa as respostas automáticas. Use quando o cliente pedir, reclamar, tiver problema com pagamento/cobrança ou quando você não tiver certeza.",
     { motivo: texto("Resumo curto do motivo, para a equipe.") },

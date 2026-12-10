@@ -82,6 +82,7 @@ export default async function MapaDoAtendimento({ searchParams }: { searchParams
     {
       titulo: "Já tem horário",
       blocos: [
+        b("lembrete", "⏰", c.lembrete_ativo ? `${c.lembrete_horas}h antes, pede para confirmar` : "Desligado", c.lembrete_ativo ? "ligado" : "desligado"),
         b("ja_tem", "🔎", "Só os horários do próprio número", "fixo"),
         b("remarcar", "🔁", c.ia_pode_remarcar ? "A IA remarca" : "Vai para a equipe", c.ia_pode_remarcar ? "ligado" : "desligado"),
         b("cancelar", "❌", c.ia_pode_cancelar ? "A IA cancela" : "Vai para a equipe", c.ia_pode_cancelar ? "ligado" : "desligado"),

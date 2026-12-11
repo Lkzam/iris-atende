@@ -64,6 +64,8 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
 - **WhatsApp caído** (`src/lib/atendimento/queda.ts` + `queda-aviso.ts`): `canais.desconectado_em` quando cai estando conectado;
   passou 5 min → e-mail uma vez (`queda_avisada_em`) para `email_aviso` + donos; faixa vermelha no painel. Desconectar de propósito não avisa.
   E-mail do sistema = SMTP (`src/lib/email/enviar.ts`, Gmail com senha de app); sem SMTP, só o painel.
+- **Um login = uma empresa** (migração 0012): `criar_empresa` trava por usuário e recusa com `empresa_ja_existe` se ele já é membro;
+  a tela de cadastro manda para o painel nesse caso e trava o botão (clique duplo criou 2 empresas em 11/12/2026).
 - **Senha e equipe**: "Esqueci minha senha" e convites caem em `/auth/redefinir` → `/nova-senha`. Convite (só o dono, `/painel/usuarios`,
   até 10) usa `generateLink` + e-mail próprio; papel `atendente` não convida nem cancela assinatura. Um login = uma empresa.
 - **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`).

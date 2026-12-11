@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { exigirSessao, supabaseUsuario } from "@/lib/supabase/servidor";
 import { TEMPLATES } from "@/lib/templates";
+import { BotaoEnviar } from "@/app/painel/BotaoEnviar";
 
 async function cadastrarEmpresa(form: FormData) {
   "use server";
@@ -16,6 +17,8 @@ async function cadastrarEmpresa(form: FormData) {
 
   const sb = await supabaseUsuario();
   const { data: empresaId, error } = await sb.rpc("criar_empresa", { p_nome: dados.nome, p_nicho: dados.nicho });
+  // Clique duplo ou outra aba: a empresa já foi criada pelo primeiro pedido (um login = uma empresa).
+  if (error?.message.includes("empresa_ja_existe")) redirect("/painel");
   if (error) throw error;
   await sb.from("empresas").update({ telefone_aviso: dados.telefone_aviso }).eq("id", empresaId);
 
@@ -70,7 +73,7 @@ export default async function CadastroEmpresa() {
           <input id="telefone_aviso" name="telefone_aviso" required placeholder="55 11 99999-9999" inputMode="tel" />
           <p className="sutil">Com DDI e DDD. É para onde vai a mensagem &quot;FULANO marcado dia X às Y&quot;.</p>
           <div style={{ marginTop: 16 }}>
-            <button type="submit">Criar empresa</button>
+            <BotaoEnviar pendente="Criando a empresa…">Criar empresa</BotaoEnviar>
           </div>
         </form>
       </div>

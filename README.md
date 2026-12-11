@@ -35,7 +35,9 @@ https://github.com/user-attachments/assets/eabf2ffa-64d4-4225-98aa-3638519726ca
 🏆 **1º lugar geral no ranking do [Mamãe Virei Dev](https://mamaevireidev.com.br/)** (dezembro de 2026), o ranking de SaaS
 feitos por devs brasileiros: projeto com mais pontos na semana, entre todas as categorias.
 
-![Iris Atende em 1º lugar no ranking do Mamãe Virei Dev](docs/img/ranking-mamae-virei-dev.png)
+| Pódio da semana | Ranking geral |
+| --- | --- |
+| ![Iris Atende no 1º lugar do pódio da semana do Mamãe Virei Dev](docs/img/podio-mamae-virei-dev.png) | ![Iris Atende em 1º lugar no ranking do Mamãe Virei Dev](docs/img/ranking-mamae-virei-dev.png) |
 
 ## Em produção
 

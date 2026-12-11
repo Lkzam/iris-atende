@@ -8,6 +8,9 @@ import { assinaturaDaEmpresa, tetoDaEmpresa } from "@/lib/assinatura/servidor";
 import { avisoDoPainel } from "@/lib/assinatura/situacao";
 import { TelaAssinatura } from "./assinatura/Tela";
 import { EMAIL_SUPORTE } from "@/lib/suporte";
+import { cookies } from "next/headers";
+import { BotaoLateral } from "./BotaoLateral";
+import { Icone } from "./Icone";
 
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
   const sessao = await exigirEmpresa();
@@ -37,15 +40,20 @@ export default async function LayoutPainel({ children }: { children: React.React
   const teto = bloqueada ? null : await tetoDaEmpresa(sessao.empresaId);
   const total = abertos?.length ?? 0;
   const altas = (abertos ?? []).filter((a) => a.prioridade === "alta").length;
+  const recolhida = (await cookies()).get("lateral")?.value === "recolhida";
   return (
-    <div className="casca">
+    <div className="casca" data-lateral={recolhida ? "recolhida" : "aberta"}>
       <nav className="lateral" aria-label="Menu do painel">
         <div className="topo-lateral">
-          <Marca />
+          <div className="linha-marca">
+            <Marca />
+            <BotaoLateral recolhidaInicial={recolhida} />
+          </div>
           <div className="empresa">{sessao.empresaNome}</div>
         </div>
-        <Link href="/equipe" className="botao atalho-equipe" target="_blank">
-          Tela da equipe ↗
+        <Link href="/equipe" className="botao atalho-equipe" target="_blank" title="Tela da equipe">
+          <Icone nome="equipe" />
+          <span className="rotulo">Tela da equipe ↗</span>
         </Link>
         <Menu alertas={total} dono={sessao.papel === "dono"} />
         <div className="suporte-lateral">
@@ -53,8 +61,9 @@ export default async function LayoutPainel({ children }: { children: React.React
           <a href={`mailto:${EMAIL_SUPORTE}`}>{EMAIL_SUPORTE}</a>
         </div>
         <form action={sair} className="sair">
-          <button type="submit" className="fantasma">
-            Sair
+          <button type="submit" className="fantasma" title="Sair">
+            <Icone nome="sair" />
+            <span className="rotulo">Sair</span>
           </button>
         </form>
       </nav>

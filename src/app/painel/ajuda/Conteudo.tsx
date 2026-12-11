@@ -1,0 +1,645 @@
+import Link from "next/link";
+import { EMAIL_SUPORTE } from "@/lib/suporte";
+
+/* ------------------------------------------------------------------------------------------------
+   Tela de ajuda: explica o painel para quem nunca usou. Tudo estático (não lê dados da empresa).
+   As imagens em /public/ajuda são prints com nomes e telefones tarjados.
+------------------------------------------------------------------------------------------------- */
+
+type Ramo = { titulo: string; cor: string; lado: "esq" | "dir"; y: number; filhos: { nome: string; ancora: string }[] };
+
+const RAMOS: Ramo[] = [
+  {
+    titulo: "1. Configurar",
+    cor: "var(--acao)",
+    lado: "esq",
+    y: 140,
+    filhos: [
+      { nome: "Serviços e preços", ancora: "servicos" },
+      { nome: "Profissionais e horários", ancora: "profissionais" },
+      { nome: "Comportamento da IA", ancora: "ia" },
+      { nome: "Mapa do atendimento", ancora: "fluxo" },
+      { nome: "Testar a IA", ancora: "simulador" },
+    ],
+  },
+  {
+    titulo: "2. Conectar",
+    cor: "var(--ok)",
+    lado: "dir",
+    y: 140,
+    filhos: [
+      { nome: "WhatsApp da empresa", ancora: "whatsapp" },
+      { nome: "Google Agenda", ancora: "google" },
+      { nome: "Dados da empresa", ancora: "empresa" },
+    ],
+  },
+  {
+    titulo: "3. Dia a dia",
+    cor: "var(--escuro)",
+    lado: "esq",
+    y: 400,
+    filhos: [
+      { nome: "Início", ancora: "inicio" },
+      { nome: "Conversas", ancora: "conversas" },
+      { nome: "Agenda", ancora: "agenda" },
+      { nome: "Alertas", ancora: "alertas" },
+      { nome: "Tela da equipe", ancora: "equipe" },
+    ],
+  },
+  {
+    titulo: "4. Acompanhar",
+    cor: "var(--alerta)",
+    lado: "dir",
+    y: 400,
+    filhos: [
+      { nome: "Relatório do mês", ancora: "relatorio" },
+      { nome: "Usuários", ancora: "usuarios" },
+      { nome: "Assinatura", ancora: "assinatura" },
+    ],
+  },
+];
+
+/** Mapa mental do painel em SVG: centro → 4 ramos → telas (cada tela é um link para a explicação). */
+function MapaMental() {
+  const L = 960;
+  const A = 540;
+  const cx = L / 2;
+  const cy = A / 2;
+  return (
+    <svg className="mapa-mental" viewBox={`0 0 ${L} ${A}`} role="img" aria-labelledby="mapa-titulo">
+      <title id="mapa-titulo">Mapa mental do painel: configurar, conectar, dia a dia e acompanhar</title>
+      {RAMOS.map((r) => {
+        const bx = r.lado === "esq" ? 330 : L - 330;
+        const fx = r.lado === "esq" ? 120 : L - 120;
+        const passo = 46;
+        const topo = r.y - ((r.filhos.length - 1) * passo) / 2;
+        return (
+          <g key={r.titulo}>
+            <path
+              d={`M${cx} ${cy} C ${(cx + bx) / 2} ${cy}, ${(cx + bx) / 2} ${r.y}, ${bx} ${r.y}`}
+              fill="none"
+              stroke={r.cor}
+              strokeWidth="3"
+              opacity=".55"
+            />
+            {r.filhos.map((f, i) => {
+              const fy = topo + i * passo;
+              return (
+                <g key={f.ancora}>
+                  <path
+                    d={`M${bx} ${r.y} C ${(bx + fx) / 2} ${r.y}, ${(bx + fx) / 2} ${fy}, ${fx + (r.lado === "esq" ? 100 : -100)} ${fy}`}
+                    fill="none"
+                    stroke={r.cor}
+                    strokeWidth="1.6"
+                    opacity=".4"
+                  />
+                  <a href={`#${f.ancora}`} className="mapa-folha">
+                    <rect x={fx - 100} y={fy - 17} width="200" height="34" rx="17" fill="#fff" stroke={r.cor} strokeWidth="1.4" />
+                    <text x={fx} y={fy + 5} textAnchor="middle" fontSize="14" fill="var(--texto)">
+                      {f.nome}
+                    </text>
+                  </a>
+                </g>
+              );
+            })}
+            <rect x={bx - 78} y={r.y - 22} width="156" height="44" rx="12" fill={r.cor} />
+            <text x={bx} y={r.y + 6} textAnchor="middle" fontSize="16" fontWeight="700" fill="#fff">
+              {r.titulo}
+            </text>
+          </g>
+        );
+      })}
+      <circle cx={cx} cy={cy} r="62" fill="var(--escuro)" />
+      <circle cx={cx} cy={cy} r="70" fill="none" stroke="var(--destaque)" strokeWidth="2" strokeDasharray="4 6" />
+      <text x={cx} y={cy - 4} textAnchor="middle" fontSize="17" fontWeight="700" fill="#fff">
+        Seu painel
+      </text>
+      <text x={cx} y={cy + 18} textAnchor="middle" fontSize="13" fill="var(--silver)">
+        Iris Atende
+      </text>
+    </svg>
+  );
+}
+
+/** Versão em lista do mapa mental, para celular (o SVG fica pequeno demais). */
+function MapaLista() {
+  return (
+    <ul className="mapa-lista">
+      {RAMOS.map((r) => (
+        <li key={r.titulo} style={{ borderColor: r.cor }}>
+          <strong>{r.titulo}</strong>
+          <div>
+            {r.filhos.map((f) => (
+              <a key={f.ancora} href={`#${f.ancora}`}>
+                {f.nome}
+              </a>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const JORNADA = [
+  { icone: "💬", titulo: "Cliente chama", texto: "Manda mensagem no WhatsApp da empresa, a qualquer hora." },
+  { icone: "✨", titulo: "IA responde", texto: "Tira dúvidas com o que você escreveu em Serviços e Comportamento da IA." },
+  { icone: "🗓️", titulo: "Escolhe horário", texto: "A IA só oferece horários livres de quem faz o serviço." },
+  { icone: "✅", titulo: "Confirma", texto: "Repete o resumo e só agenda depois do “sim” do cliente." },
+  { icone: "📲", titulo: "Você é avisado", texto: "Aparece na Agenda, no Google e chega um aviso no WhatsApp de avisos." },
+  { icone: "⏰", titulo: "Lembrete", texto: "Antes do horário, a IA lembra o cliente e pede confirmação." },
+];
+
+/** Diagrama Serviços × Profissionais: um serviço pode ter vários profissionais e vice-versa. */
+function DiagramaServicos() {
+  const servicos = ["Corte", "Escova", "Manicure"];
+  const pros = ["Ana", "Bruno", "Carla"];
+  const ligacoes: [number, number][] = [
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [2, 2],
+  ];
+  const y = (i: number) => 60 + i * 70;
+  return (
+    <svg className="diagrama" viewBox="0 0 560 250" role="img" aria-labelledby="diag-titulo">
+      <title id="diag-titulo">Exemplo: Corte é feito por Ana e Bruno, Escova só pela Ana, Manicure só pela Carla</title>
+      <text x="90" y="22" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--texto-2)">
+        SERVIÇOS
+      </text>
+      <text x="470" y="22" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--texto-2)">
+        PROFISSIONAIS
+      </text>
+      {ligacoes.map(([s, p]) => (
+        <path
+          key={`${s}-${p}`}
+          d={`M170 ${y(s)} C 280 ${y(s)}, 280 ${y(p)}, 390 ${y(p)}`}
+          fill="none"
+          stroke="var(--acao)"
+          strokeWidth="2.2"
+          opacity=".6"
+        />
+      ))}
+      {servicos.map((s, i) => (
+        <g key={s}>
+          <rect x="10" y={y(i) - 22} width="160" height="44" rx="10" fill="var(--acao-suave)" stroke="var(--acao-borda)" />
+          <text x="90" y={y(i) + 5} textAnchor="middle" fontSize="15" fontWeight="600" fill="var(--acao-forte)">
+            {s}
+          </text>
+        </g>
+      ))}
+      {pros.map((p, i) => (
+        <g key={p}>
+          <rect x="390" y={y(i) - 22} width="160" height="44" rx="22" fill="var(--escuro)" />
+          <circle cx="414" cy={y(i)} r="13" fill="var(--destaque)" />
+          <text x="414" y={y(i) + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff">
+            {p[0]}
+          </text>
+          <text x="480" y={y(i) + 5} textAnchor="middle" fontSize="15" fontWeight="600" fill="#fff">
+            {p}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+type Tela = { ancora: string; nome: string; href: string; img?: string; serve: string; dicas: string[] };
+
+const TELAS: { grupo: string; telas: Tela[] }[] = [
+  {
+    grupo: "Configurar",
+    telas: [
+      {
+        ancora: "servicos",
+        nome: "Serviços e preços",
+        href: "/painel/servicos",
+        img: "/ajuda/servicos.png",
+        serve: "A lista do que a empresa oferece, com duração e preço. A IA só fala dos serviços que estão aqui.",
+        dicas: [
+          "Cadastre quantos serviços quiser. A duração define o tamanho do horário na agenda.",
+          "Preço pode ser fixo, “a partir de” ou “sob orçamento”.",
+          "Desativar um serviço tira ele do atendimento sem apagar o histórico.",
+        ],
+      },
+      {
+        ancora: "profissionais",
+        nome: "Profissionais e horários",
+        href: "/painel/profissionais",
+        img: "/ajuda/profissionais.png",
+        serve: "Quem atende, quais serviços cada um faz e o expediente de cada dia da semana. Também é onde ficam folgas e feriados.",
+        dicas: [
+          "Marque em “Serviços que faz” os serviços de cada pessoa. Quem não tem o serviço marcado nunca aparece para ele.",
+          "Expediente no formato 09:00-12:00, 13:00-18:00. Dia vazio = folga.",
+          "Em “Folgas, feriados e bloqueios” você fecha um período para uma pessoa ou para todos.",
+        ],
+      },
+      {
+        ancora: "ia",
+        nome: "Comportamento da IA",
+        href: "/painel/ia",
+        img: "/ajuda/ia.png",
+        serve: "O jeito da IA falar e o que ela sabe da empresa: nome da assistente, tom de voz, boas-vindas, perguntas frequentes e regras.",
+        dicas: [
+          "Escreva no campo de perguntas frequentes tudo o que os clientes costumam perguntar (estacionamento, formas de pagamento, etc.).",
+          "É aqui que você liga e desliga a IA.",
+        ],
+      },
+      {
+        ancora: "fluxo",
+        nome: "Mapa do atendimento",
+        href: "/painel/fluxo",
+        img: "/ajuda/fluxo.png",
+        serve: "O caminho da conversa desenhado em etapas. Clique numa etapa para mudar como ela funciona: pedir o nome, remarcar, cancelar, pagamento, lembrete.",
+        dicas: ["Etapas em cinza estão desligadas.", "O lembrete antes do horário se configura aqui."],
+      },
+      {
+        ancora: "simulador",
+        nome: "Testar a IA",
+        href: "/painel/simulador",
+        img: "/ajuda/simulador.png",
+        serve: "Um WhatsApp de mentira para você conversar com a IA como se fosse um cliente, antes de ligar para valer.",
+        dicas: ["Nada do teste é gravado na agenda nem enviado a ninguém.", "Teste de novo sempre que mudar serviços, horários ou o comportamento da IA."],
+      },
+    ],
+  },
+  {
+    grupo: "Dia a dia",
+    telas: [
+      {
+        ancora: "inicio",
+        nome: "Início",
+        href: "/painel",
+        img: "/ajuda/inicio.png",
+        serve: "O resumo do dia: primeiros passos que faltam, próximos agendamentos e se o WhatsApp e o Google estão conectados.",
+        dicas: ["Enquanto a lista “Primeiros passos” aparecer, ainda falta alguma configuração."],
+      },
+      {
+        ancora: "conversas",
+        nome: "Conversas",
+        href: "/painel/conversas",
+        img: "/ajuda/conversas.png",
+        serve: "Todas as conversas do WhatsApp, com o que o cliente e a IA falaram.",
+        dicas: [
+          "“Assumir conversa” faz a IA parar de responder aquele cliente; “Devolver para a IA” liga de novo.",
+          "Se você responder um cliente pelo celular, a IA fica quieta nessa conversa por 12 horas sozinha.",
+        ],
+      },
+      {
+        ancora: "agenda",
+        nome: "Agenda",
+        href: "/painel/agenda",
+        img: "/ajuda/agenda.png",
+        serve: "Os agendamentos de cada dia, de todos os profissionais.",
+        dicas: [
+          "Depois do horário, marque “Concluído” ou “Faltou”. Isso alimenta o relatório do mês.",
+          "Cancelar pelo painel também tira o evento do Google Agenda.",
+          "Pagamento por Pix: confira no banco e clique em “Pix recebido”. A IA nunca confirma pagamento sozinha.",
+        ],
+      },
+      {
+        ancora: "alertas",
+        nome: "Alertas",
+        href: "/painel/alertas",
+        img: "/ajuda/alertas.png",
+        serve: "Conversas em que a IA percebeu que uma pessoa da equipe precisa olhar: reclamação, pedido fora do comum, urgência.",
+        dicas: ["Depois de cuidar do caso, clique em “Resolvido”.", "O número vermelho no menu mostra quantos alertas estão abertos."],
+      },
+      {
+        ancora: "equipe",
+        nome: "Tela da equipe",
+        href: "/equipe",
+        img: "/ajuda/equipe.png",
+        serve: "Uma tela grande com o dia de cada profissional, para deixar aberta num computador ou TV do salão/consultório.",
+        dicas: ["Mostra só o primeiro nome do cliente, nunca o telefone.", "Atualiza sozinha."],
+      },
+    ],
+  },
+  {
+    grupo: "Acompanhar e conta",
+    telas: [
+      {
+        ancora: "relatorio",
+        nome: "Relatório do mês",
+        href: "/painel/relatorio",
+        img: "/ajuda/relatorio.png",
+        serve: "Quantos agendamentos, faturamento estimado, faltas, serviços mais pedidos, horários mais procurados e quanto a IA atendeu no mês.",
+        dicas: ["Quanto mais você marca “Concluído” e “Faltou” na Agenda, mais certo fica o relatório."],
+      },
+      {
+        ancora: "empresa",
+        nome: "Dados da empresa",
+        href: "/painel/empresa",
+        serve: "Nome, endereço e o WhatsApp que recebe os avisos de novos agendamentos.",
+        dicas: ["O WhatsApp de avisos pode ser o celular do dono, diferente do número que a IA usa."],
+      },
+      {
+        ancora: "usuarios",
+        nome: "Usuários",
+        href: "/painel/usuarios",
+        img: "/ajuda/usuarios.png",
+        serve: "Convide pessoas da equipe para entrar no painel com o próprio e-mail (só o dono vê esta tela).",
+        dicas: ["Até 10 pessoas. O convite chega por e-mail para a pessoa criar a senha."],
+      },
+      {
+        ancora: "assinatura",
+        nome: "Assinatura",
+        href: "/painel/assinatura",
+        serve: "Situação do plano, vencimento e pagamento.",
+        dicas: ["Se a assinatura vencer, a IA para de responder, mas nada é apagado."],
+      },
+    ],
+  },
+];
+
+const DUVIDAS = [
+  {
+    p: "Posso ter vários funcionários e vários serviços?",
+    r: "Sim. Cadastre todos os serviços em Serviços e todos os profissionais em Profissionais e horários. Depois, em cada profissional, marque os serviços que ele faz. Um serviço pode ter vários profissionais e um profissional pode fazer vários serviços.",
+  },
+  {
+    p: "Como faço para um serviço ir só para um funcionário?",
+    r: "Em Profissionais e horários, deixe esse serviço marcado apenas no profissional certo e desmarcado nos outros. A IA nunca oferece um profissional que não tem o serviço marcado.",
+  },
+  {
+    p: "O cliente pode escolher com quem quer ser atendido?",
+    r: "Pode. Se ele pedir alguém pelo nome, a IA mostra só os horários dessa pessoa. Se não pedir, ela mostra os horários livres de todos que fazem o serviço.",
+  },
+  {
+    p: "Preciso conectar o Google Agenda?",
+    r: "Não é obrigatório: a agenda do painel funciona sozinha. Conectar é recomendado porque os agendamentos aparecem no celular de todo mundo e compromissos que você criar no Google bloqueiam o horário para a IA.",
+  },
+  {
+    p: "Cada profissional pode ter a própria agenda no Google?",
+    r: "Pode. No Google Agenda, abra Configurações → clique na agenda da pessoa → “Integrar agenda” e copie o “ID da agenda”. Cole esse ID no campo “ID da agenda Google” do profissional. Vazio = usa a agenda padrão da empresa.",
+  },
+  {
+    p: "O WhatsApp desconectou, e agora?",
+    r: "Aparece uma faixa vermelha no topo do painel e a IA para de responder. Vá em WhatsApp e Google, clique em Gerar QR Code e leia de novo pelo celular da empresa.",
+  },
+  {
+    p: "Quero responder um cliente eu mesmo. A IA vai atrapalhar?",
+    r: "Não. Responda pelo celular (a IA pausa 12 horas naquela conversa) ou clique em “Assumir conversa” na tela Conversas.",
+  },
+  {
+    p: "Mudei um horário ou serviço. Preciso fazer mais alguma coisa?",
+    r: "Não, a IA usa as informações novas na hora. Se quiser conferir, faça um teste em Testar a IA.",
+  },
+];
+
+export function ConteudoAjuda() {
+  return (
+    <div className="ajuda">
+      <div className="cabecalho">
+        <h1>Como usar o painel</h1>
+        <p className="sutil">
+          Um guia rápido de cada tela. Clique em qualquer item do mapa para ir direto para a explicação.
+        </p>
+      </div>
+
+      <nav className="ajuda-indice" aria-label="Nesta página">
+        <a href="#mapa">Mapa do painel</a>
+        <a href="#jornada">Como um agendamento acontece</a>
+        <a href="#servicos-profissionais">Serviços e profissionais</a>
+        <a href="#whatsapp">Conectar o WhatsApp</a>
+        <a href="#google">Conectar o Google Agenda</a>
+        <a href="#telas">Cada tela</a>
+        <a href="#duvidas">Dúvidas</a>
+      </nav>
+
+      <section className="cartao" id="mapa">
+        <h2>Mapa do painel</h2>
+        <p className="sutil">
+          O painel tem quatro partes. Faça na ordem: primeiro <strong>configure</strong> e <strong>conecte</strong>; depois é só
+          acompanhar o <strong>dia a dia</strong>.
+        </p>
+        <MapaMental />
+        <MapaLista />
+      </section>
+
+      <section className="cartao" id="jornada">
+        <h2>Como um agendamento acontece</h2>
+        <p className="sutil">Do “oi” do cliente até o lembrete, sem ninguém da equipe precisar mexer.</p>
+        <ol className="jornada">
+          {JORNADA.map((j, i) => (
+            <li key={j.titulo}>
+              <span className="jornada-icone" aria-hidden="true">
+                {j.icone}
+              </span>
+              <span className="jornada-num">{i + 1}</span>
+              <strong>{j.titulo}</strong>
+              <span className="sutil">{j.texto}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="cartao" id="servicos-profissionais">
+        <h2>Serviços e profissionais: quem faz o quê</h2>
+        <div className="ajuda-dupla">
+          <div>
+            <p>
+              Você pode ter <strong>vários serviços</strong> e <strong>vários profissionais</strong>. A ligação entre eles é feita em{" "}
+              <Link href="/painel/profissionais">Profissionais e horários</Link>, marcando em cada pessoa os serviços que ela faz.
+            </p>
+            <p>No exemplo ao lado:</p>
+            <ul className="lista-ajuda">
+              <li>
+                Cliente pede <strong>Corte</strong> → a IA oferece horários da Ana <em>e</em> do Bruno.
+              </li>
+              <li>
+                Cliente pede <strong>Escova</strong> → só a Ana aparece.
+              </li>
+              <li>
+                Cliente pede <strong>Manicure</strong> → só a Carla aparece.
+              </li>
+              <li>Se o cliente pedir alguém pelo nome, a IA mostra só os horários dessa pessoa.</li>
+            </ul>
+            <ol className="passos-numerados">
+              <li>
+                Cadastre os serviços em <Link href="/painel/servicos">Serviços</Link>.
+              </li>
+              <li>
+                Cadastre as pessoas em <Link href="/painel/profissionais">Profissionais e horários</Link>.
+              </li>
+              <li>Em cada pessoa, marque os serviços que ela faz e preencha o expediente. Clique em Salvar.</li>
+            </ol>
+          </div>
+          <DiagramaServicos />
+        </div>
+      </section>
+
+      <section className="cartao" id="whatsapp">
+        <h2>Conectar o WhatsApp</h2>
+        <p className="sutil">Use um número só da empresa (de preferência WhatsApp Business). Leva menos de 1 minuto.</p>
+        <ol className="cartoes-passo">
+          <li>
+            <Mock>
+              <div className="mock-botao">Conectar WhatsApp</div>
+            </Mock>
+            <strong>1. Gere o QR Code</strong>
+            <span className="sutil">
+              Em <Link href="/painel/conexoes">WhatsApp e Google</Link>, clique em <em>Conectar WhatsApp</em>.
+            </span>
+          </li>
+          <li>
+            <Mock celular>
+              <div className="mock-linha">⋮ Mais opções</div>
+              <div className="mock-linha forte">Aparelhos conectados</div>
+              <div className="mock-botao verde">Conectar aparelho</div>
+            </Mock>
+            <strong>2. Abra o WhatsApp no celular</strong>
+            <span className="sutil">
+              Menu (⋮ ou Configurações) → <em>Aparelhos conectados</em> → <em>Conectar aparelho</em>.
+            </span>
+          </li>
+          <li>
+            <Mock>
+              <div className="mock-qr" aria-hidden="true" />
+            </Mock>
+            <strong>3. Leia o código</strong>
+            <span className="sutil">Aponte a câmera para o QR Code da tela. Em segundos aparece “conectado”.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section className="cartao" id="google">
+        <h2>Conectar o Google Agenda</h2>
+        <p className="sutil">
+          Opcional, mas recomendado. O Google mostra algumas telas de segurança: é normal. Siga os passos abaixo.
+        </p>
+        <ol className="cartoes-passo">
+          <li>
+            <Mock>
+              <div className="mock-botao">Conectar Google Agenda</div>
+            </Mock>
+            <strong>1. Clique em conectar</strong>
+            <span className="sutil">
+              Em <Link href="/painel/conexoes">WhatsApp e Google</Link>, clique em <em>Conectar Google Agenda</em>.
+            </span>
+          </li>
+          <li>
+            <Mock google>
+              <div className="mock-titulo">Escolha uma conta</div>
+              <div className="mock-conta">
+                <span className="mock-avatar">E</span> empresa@gmail.com
+              </div>
+              <div className="mock-conta apagada">Usar outra conta</div>
+            </Mock>
+            <strong>2. Escolha a conta</strong>
+            <span className="sutil">Use a conta Google da agenda que a empresa usa.</span>
+          </li>
+          <li>
+            <Mock google>
+              <div className="mock-titulo">⚠️ O Google não verificou este app</div>
+              <div className="mock-link destaque-mock">Avançado</div>
+              <div className="mock-link">Acessar Iris Atende (não seguro)</div>
+            </Mock>
+            <strong>3. Aviso de app não verificado</strong>
+            <span className="sutil">
+              Clique em <em>Avançado</em> e depois em <em>Acessar Iris Atende</em>. O aviso aparece porque o Iris Atende ainda não passou pela
+              verificação do Google. O acesso é só à agenda.
+            </span>
+          </li>
+          <li>
+            <Mock google>
+              <div className="mock-titulo">Iris Atende quer acessar sua Conta do Google</div>
+              <div className="mock-check">
+                <span className="caixa marcada">✓</span> Ver e editar eventos em todas as agendas
+              </div>
+              <div className="mock-check">
+                <span className="caixa marcada">✓</span> Ver a lista das suas agendas
+              </div>
+              <div className="mock-botao azul">Continuar</div>
+            </Mock>
+            <strong>4. Marque TODAS as permissões</strong>
+            <span className="sutil">
+              Esta é a parte mais importante: <strong>marque as caixinhas</strong> (ou “Selecionar tudo”) antes de clicar em{" "}
+              <em>Continuar</em>. Sem elas, a IA não consegue ver nem criar eventos.
+            </span>
+          </li>
+          <li>
+            <Mock>
+              <div className="mock-linha">
+                <span className="mock-selo">conectado</span> empresa@gmail.com
+              </div>
+              <div className="mock-linha">Agenda padrão: Principal ▾</div>
+            </Mock>
+            <strong>5. Escolha a agenda padrão</strong>
+            <span className="sutil">De volta ao painel, escolha em qual agenda os agendamentos devem aparecer e clique em Salvar.</span>
+          </li>
+        </ol>
+        <div className="aviso" style={{ marginTop: 16, marginBottom: 0 }}>
+          <strong>Deu errado?</strong> Se aparecer “O Google não liberou o acesso contínuo” ou a agenda não sincronizar, entre em{" "}
+          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">
+            myaccount.google.com/permissions
+          </a>
+          , remova o Iris Atende e conecte de novo, marcando todas as caixinhas.
+        </div>
+      </section>
+
+      <section id="telas">
+        <h2 className="titulo-secao">Cada tela, uma por uma</h2>
+        {TELAS.map((g) => (
+          <div key={g.grupo}>
+            <h3 className="grupo-telas">{g.grupo}</h3>
+            <div className="telas-ajuda">
+              {g.telas.map((t) => (
+                <article className="cartao tela-ajuda" id={t.ancora} key={t.ancora}>
+                  {t.img && (
+                    <a href={t.img} target="_blank" rel="noreferrer" className="tela-print">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={t.img} alt={`Print da tela ${t.nome}`} loading="lazy" />
+                    </a>
+                  )}
+                  <div className="tela-texto">
+                    <h2>{t.nome}</h2>
+                    <p>{t.serve}</p>
+                    <ul className="lista-ajuda">
+                      {t.dicas.map((d) => (
+                        <li key={d}>{d}</li>
+                      ))}
+                    </ul>
+                    <Link href={t.href} className="botao secundario" target={t.href === "/equipe" ? "_blank" : undefined}>
+                      Abrir {t.nome} →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="cartao" id="duvidas">
+        <h2>Dúvidas frequentes</h2>
+        <div className="duvidas">
+          {DUVIDAS.map((d) => (
+            <details key={d.p}>
+              <summary>{d.p}</summary>
+              <p>{d.r}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="cartao ajuda-contato">
+        <h2>Ainda com dúvida?</h2>
+        <p>
+          Escreva para <a href={`mailto:${EMAIL_SUPORTE}`}>{EMAIL_SUPORTE}</a>. Se for um erro, conte o que estava fazendo e, se puder, mande
+          um print da tela.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+/** Desenho simples de uma tela (computador, celular ou Google) para ilustrar um passo. */
+function Mock({ children, celular, google }: { children: React.ReactNode; celular?: boolean; google?: boolean }) {
+  return (
+    <div className={`mock${celular ? " celular" : ""}${google ? " google" : ""}`} aria-hidden="true">
+      {google && <div className="mock-g">Google</div>}
+      {children}
+    </div>
+  );
+}

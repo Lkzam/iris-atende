@@ -23,6 +23,7 @@ const NICHO: Record<ContextoConversa["nicho"], string> = {
   salao: "salão de beleza",
   clinica_odontologica:
     "clínica odontológica (atenção redobrada à regra 7: nunca colete informação clínica; urgências e dúvidas clínicas vão para chamar_atendente)",
+  pousada: "pousada / hospedagem com reservas por diária",
   outro: "prestador de serviços com agendamento",
 };
 
@@ -58,6 +59,7 @@ export function promptDaEmpresa(c: ContextoConversa): string {
     `Agendamentos com no mínimo ${cfg.antecedenciaMinHoras}h de antecedência e até ${cfg.janelaDias} dias à frente.`,
     "</configuracao_da_empresa>",
     fluxo(cfg),
+    hospedagem(c),
   ]
     .filter(Boolean)
     .join("\n");
@@ -81,6 +83,30 @@ function fluxo(cfg: ContextoConversa["config"]): string {
     linhas.push(`Remarcar ou cancelar só até ${cfg.antecedenciaAlteracaoHoras}h antes do horário; depois disso, use chamar_atendente.`);
   }
   return `<fluxo_de_atendimento>\n${linhas.join("\n")}\n</fluxo_de_atendimento>`;
+}
+
+/** Reservas por diária (pousada): entra só quando a empresa tem quartos cadastrados. */
+function hospedagem(c: ContextoConversa): string {
+  const h = c.hospedagem;
+  if (!h) return "";
+  const cfg = c.config;
+  const chave = semTags(cfg.pagamentoPixChave).trim();
+  const titular = semTags(cfg.pagamentoPixTitular).trim();
+  const linhas = [
+    "Esta empresa faz reservas de hospedagem por diária (quartos), com as ferramentas listar_quartos, consultar_quartos, reservar_quarto, minhas_reservas, remarcar_reserva e cancelar_reserva.",
+    "Para reservar: pergunte a data de entrada, a data de saída e quantas pessoas; use consultar_quartos; ofereça só os tipos com vaga, com o valor total. Antes de reservar, repita o resumo (quarto, entrada, saída, noites, hóspedes e total) e peça confirmação. Só chame reservar_quarto depois do sim do cliente.",
+    "A saída é o dia em que o hóspede vai embora e não conta como noite (entrada dia 10 e saída dia 12 = 2 noites).",
+    `Check-in a partir das ${h.checkin} e check-out até ${h.checkout}.${h.minNoites > 1 ? ` Estadia mínima de ${h.minNoites} noites.` : ""}`,
+    "Se o grupo não couber em um quarto, ofereça mais de um quarto e faça uma reserva por quarto.",
+    "Se o período estiver lotado, diga isso com clareza e ofereça outro tipo de quarto com vaga ou outras datas (consulte de novo).",
+    "Para remarcar ou cancelar uma reserva, use minhas_reservas para achar a reserva do próprio cliente.",
+  ];
+  if (h.sinalPct > 0 && chave) {
+    linhas.push(
+      `A reserva só fica garantida com um sinal de ${h.sinalPct}% pago por Pix em até ${h.sinalPrazoHoras}h. Avise isso antes de reservar. Depois de reservar_quarto, mande numa mensagem separada a chave Pix exatamente assim: ${chave}${titular ? ` (titular: ${titular})` : ""}, com o valor do sinal e o prazo que vieram no resultado. Diga que a reserva fica pré-reservada até a equipe conferir o pagamento e que, sem o sinal no prazo, ela é cancelada. Peça o comprovante aqui na conversa.`,
+    );
+  }
+  return `<reservas_de_hospedagem>\n${linhas.join("\n")}\n</reservas_de_hospedagem>`;
 }
 
 /** Pagamento: só entra no prompt o que a empresa ligou. A chave vem do painel da empresa (sem tags). */

@@ -20,6 +20,7 @@ import { operacoesDaConversa } from "./operacoes";
 import { avisarEmpresa } from "./avisos";
 import { iaLiberadaParaEmpresa, marcarAvisoDeTeto, tetoDaEmpresa } from "@/lib/assinatura/servidor";
 import { mesDeBrasilia } from "@/lib/assinatura/teto";
+import { regrasDeHospedagem } from "@/lib/reservas/config";
 
 let anthropic: Anthropic | null = null;
 function clienteAnthropic() {
@@ -176,6 +177,14 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         .limit(40);
       const historico: MensagemHistorico[] = (anteriores ?? []).reverse().map((m) => ({ autor: m.autor, texto: m.texto }));
 
+      // Reservas por diária: só se a empresa tem quartos ativos cadastrados.
+      const { count: quartosAtivos } = await sb
+        .from("quartos")
+        .select("id", { count: "exact", head: true })
+        .eq("empresa_id", conversa.empresa_id)
+        .eq("ativo", true);
+      const hospedagem = (quartosAtivos ?? 0) > 0 ? regrasDeHospedagem(cfg) : null;
+
       const contexto: ContextoConversa = {
         empresaId: conversa.empresa_id,
         empresaNome: empresa.nome,
@@ -188,6 +197,7 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         clienteTelefone: cliente.telefone,
         simulacao,
         atrasoMinutos: atrasoEmMinutos(primeiraPendente, new Date()),
+        hospedagem,
         config: {
           nomeAssistente: String(cfg.nome_assistente ?? "Iris"),
           tom: String(cfg.tom ?? ""),

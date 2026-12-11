@@ -114,8 +114,8 @@ export const FERRAMENTAS: Ferramenta[] = [
   ),
   ferramenta(
     "confirmar_presenca",
-    "Registra que o cliente confirmou que vem ao horário (ex.: respondeu \"confirmo\" ao lembrete). Use só quando ele confirmar claramente.",
-    { agendamento_id: texto("ID vindo de meus_agendamentos.") },
+    "Registra que o cliente confirmou que vem ao horário ou à reserva (ex.: respondeu \"confirmo\" ao lembrete). Use só quando ele confirmar claramente.",
+    { agendamento_id: texto("ID vindo de meus_agendamentos ou de minhas_reservas.") },
     z.object({ agendamento_id: uuid }),
     (ops, e) => ops.confirmarPresenca(e),
   ),
@@ -128,11 +128,95 @@ export const FERRAMENTAS: Ferramenta[] = [
   ),
 ];
 
+const naoDisponivel = { ok: false, erro: "Esta empresa não faz reservas de hospedagem." } as const;
+
+/** Reservas por diária (pousada). Só vão para a IA quando a empresa tem quartos cadastrados. */
+export const FERRAMENTAS_RESERVA: Ferramenta[] = [
+  ferramenta(
+    "listar_quartos",
+    "Lista os tipos de quarto da hospedagem com diária, máximo de hóspedes e descrição, e as regras (check-in, check-out, mínimo de noites, sinal). Use antes de falar de quartos ou preços de diária.",
+    {},
+    z.object({}),
+    (ops) => ops.listarQuartos?.() ?? Promise.resolve(naoDisponivel),
+  ),
+  ferramenta(
+    "consultar_quartos",
+    "Quartos com vaga para um período: entrada e saída em AAAA-MM-DD (a saída é o dia em que o hóspede vai embora e não conta como noite). Traz vagas, noites e valor total de cada tipo que comporta os hóspedes, e as noites lotadas.",
+    {
+      entrada: texto("Dia de entrada (check-in), AAAA-MM-DD."),
+      saida: texto("Dia de saída (check-out), AAAA-MM-DD."),
+      hospedes: { type: "integer", description: "Quantas pessoas vão se hospedar no quarto." },
+    },
+    z.object({ entrada: dataLocal, saida: dataLocal, hospedes: z.number().int().min(1).max(30) }),
+    (ops, e) => ops.consultarQuartos?.(e) ?? Promise.resolve(naoDisponivel),
+  ),
+  ferramenta(
+    "reservar_quarto",
+    "Cria a reserva depois que o cliente confirmou tipo de quarto, entrada, saída, hóspedes e valor. A vaga é conferida de novo antes de reservar. Um quarto por chamada.",
+    {
+      quarto_id: texto("ID do tipo de quarto (de listar_quartos ou consultar_quartos)."),
+      entrada: texto("Dia de entrada, AAAA-MM-DD."),
+      saida: texto("Dia de saída, AAAA-MM-DD."),
+      hospedes: { type: "integer", description: "Quantas pessoas neste quarto." },
+      nome_cliente: opcional("Nome que o cliente informou, se informou."),
+      forma_pagamento: opcional('Como o cliente disse que vai pagar: "pix" ou "presencial", ou null.'),
+    },
+    z.object({
+      quarto_id: uuid,
+      entrada: dataLocal,
+      saida: dataLocal,
+      hospedes: z.number().int().min(1).max(30),
+      nome_cliente: z.string().max(120).nullable(),
+      forma_pagamento: z.enum(["pix", "presencial"]).nullish(),
+    }),
+    (ops, e) => ops.reservarQuarto?.(e) ?? Promise.resolve(naoDisponivel),
+  ),
+  ferramenta(
+    "minhas_reservas",
+    "Lista as próximas reservas de hospedagem DESTE cliente (o da conversa). Use para remarcar, cancelar ou confirmar.",
+    {},
+    z.object({}),
+    (ops) => ops.minhasReservas?.() ?? Promise.resolve(naoDisponivel),
+  ),
+  ferramenta(
+    "remarcar_reserva",
+    "Muda as datas (e, se o cliente pedir, o tipo de quarto ou os hóspedes) de uma reserva deste cliente, depois que ele confirmou.",
+    {
+      reserva_id: texto("ID vindo de minhas_reservas."),
+      entrada: texto("Nova entrada, AAAA-MM-DD."),
+      saida: texto("Nova saída, AAAA-MM-DD."),
+      quarto_id: opcional("Novo tipo de quarto, ou null para manter."),
+      hospedes: { type: ["integer", "null"], description: "Novo número de hóspedes, ou null para manter." },
+    },
+    z.object({
+      reserva_id: uuid,
+      entrada: dataLocal,
+      saida: dataLocal,
+      quarto_id: uuid.nullable(),
+      hospedes: z.number().int().min(1).max(30).nullable(),
+    }),
+    (ops, e) => ops.remarcarReserva?.(e) ?? Promise.resolve(naoDisponivel),
+  ),
+  ferramenta(
+    "cancelar_reserva",
+    "Cancela uma reserva deste cliente, depois que ele confirmou o cancelamento.",
+    { reserva_id: texto("ID vindo de minhas_reservas.") },
+    z.object({ reserva_id: uuid }),
+    (ops, e) => ops.cancelarReserva?.(e) ?? Promise.resolve(naoDisponivel),
+  ),
+];
+
 export const DEFINICOES_FERRAMENTAS: Anthropic.Beta.BetaTool[] = FERRAMENTAS.map((f) => f.definicao);
+export const DEFINICOES_RESERVA: Anthropic.Beta.BetaTool[] = FERRAMENTAS_RESERVA.map((f) => f.definicao);
+
+/** Ferramentas que vão para a IA desta empresa (reservas só para quem tem quartos). */
+export function definicoesDaEmpresa(comReservas: boolean): Anthropic.Beta.BetaTool[] {
+  return comReservas ? [...DEFINICOES_FERRAMENTAS, ...DEFINICOES_RESERVA] : DEFINICOES_FERRAMENTAS;
+}
 
 /** Valida a entrada vinda do modelo e executa. Nunca lança: erro vira resultado para o modelo. */
 export async function executarFerramenta(ops: Operacoes, nome: string, entrada: unknown): Promise<ResultadoFerramenta> {
-  const f = FERRAMENTAS.find((x) => x.definicao.name === nome);
+  const f = [...FERRAMENTAS, ...FERRAMENTAS_RESERVA].find((x) => x.definicao.name === nome);
   if (!f) return { ok: false, erro: `Ferramenta desconhecida: ${nome}` };
   const validado = f.validar.safeParse(entrada);
   if (!validado.success) {

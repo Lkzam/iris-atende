@@ -6,6 +6,8 @@ import { sincronizarPendentes } from "@/lib/atendimento/sincronizacao";
 import { reenviarRespostasPendentes } from "@/lib/atendimento/reenvio";
 import { avisarQuedasDeWhatsApp } from "@/lib/atendimento/queda-aviso";
 import { enviarLembretes } from "@/lib/atendimento/lembretes";
+import { enviarLembretesDeReserva, expirarSinaisVencidos } from "@/lib/reservas/varredura";
+import { sincronizarReservasPendentes } from "@/lib/reservas/google";
 
 export const maxDuration = 300;
 
@@ -25,13 +27,16 @@ export async function GET(request: Request) {
       console.error(`[varrer] ${nome}`, erro);
       return -1;
     });
-  const [conversas, respostas, avisos, agenda, lembretes, quedas] = await Promise.all([
+  const [conversas, respostas, avisos, agenda, lembretes, quedas, sinais, lembretesReserva, reservasGoogle] = await Promise.all([
     parte("conversas", processarPendentesAtrasadas()),
     parte("respostas", reenviarRespostasPendentes()),
     parte("avisos", reenviarAvisosPendentes()),
     parte("agenda", sincronizarPendentes()),
     parte("lembretes", enviarLembretes()),
     parte("quedas", avisarQuedasDeWhatsApp()),
+    parte("sinais", expirarSinaisVencidos()),
+    parte("lembretes de reserva", enviarLembretesDeReserva()),
+    parte("reservas no Google", sincronizarReservasPendentes()),
   ]);
-  return Response.json({ ok: true, conversas, respostas, avisos, agenda, lembretes, quedas });
+  return Response.json({ ok: true, conversas, respostas, avisos, agenda, lembretes, quedas, sinais, lembretesReserva, reservasGoogle });
 }

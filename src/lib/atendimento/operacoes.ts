@@ -21,6 +21,7 @@ import { formatarPreco, lerPeriodo, periodoTexto } from "./formatos";
 import { avisarEmpresa } from "./avisos";
 import { sincronizarAgendamento } from "./sincronizacao";
 import { bloqueioDeAlteracao as regraDeAlteracao, faltaNome, problemaPagamento } from "./regras";
+import { operacoesDeReserva } from "@/lib/reservas/operacoes";
 
 interface ProfissionalDoServico {
   id: string;
@@ -179,7 +180,31 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
     await avisarEmpresa(empresa, tipo, texto, agendamentoId).catch((e) => console.error("[aviso]", e));
   }
 
+  /** Hóspede confirmou que vem (respondeu o lembrete da reserva). */
+  async function confirmarReserva(reservaId: string): Promise<ResultadoFerramenta> {
+    const { data: r } = await sb
+      .from("reservas")
+      .select("id, entrada, status")
+      .eq("empresa_id", empresa)
+      .eq("cliente_id", ctx.clienteId)
+      .eq("id", reservaId)
+      .maybeSingle();
+    if (!r || r.status !== "confirmada") return { ok: false, erro: "Reserva confirmada não encontrada para este cliente." };
+    if (!ctx.simulacao) {
+      const { error } = await sb
+        .from("reservas")
+        .update({ cliente_confirmou_em: new Date().toISOString() })
+        .eq("empresa_id", empresa)
+        .eq("id", reservaId);
+      if (error) throw error;
+    }
+    return { ok: true, presenca_confirmada: { entrada: r.entrada } };
+  }
+
+  const reservas = ctx.hospedagem ? operacoesDeReserva(ctx, ctx.hospedagem, sb) : {};
+
   return {
+    ...reservas,
     async listarServicos() {
       const { data, error } = await sb
         .from("servicos")
@@ -422,6 +447,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
         .eq("cliente_id", ctx.clienteId)
         .eq("id", agendamento_id)
         .maybeSingle();
+      if (!atual && ctx.hospedagem) return confirmarReserva(agendamento_id); // o id pode ser de uma reserva
       if (!atual || atual.status !== "confirmado") return { ok: false, erro: "Agendamento não encontrado para este cliente." };
       const quando = formatarDataHora(lerPeriodo(atual.periodo as string).inicio, ctx.fuso);
       if (ctx.simulacao) return { ok: true, presenca_confirmada: { quando } };

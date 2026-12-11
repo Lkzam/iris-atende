@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { DEFINICOES_FERRAMENTAS, executarFerramenta } from "./ferramentas";
+import { definicoesDaEmpresa, executarFerramenta } from "./ferramentas";
 import { lerUso, type UsoChamada } from "./custos";
 import { promptDaEmpresa, promptDoMomento, REGRAS_FIXAS } from "./prompt";
 import type { ContextoConversa, MensagemHistorico, Operacoes, RespostaAgente } from "./tipos";
@@ -76,7 +76,7 @@ export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente
       model: e.modelo,
       max_tokens: 16000,
       system,
-      tools: DEFINICOES_FERRAMENTAS,
+      tools: definicoesDaEmpresa(Boolean(e.contexto.hospedagem)),
       messages: mensagens,
       output_config: { effort: "medium" },
       // Se o modelo recusar por política de segurança, o próprio servidor tenta outro modelo.

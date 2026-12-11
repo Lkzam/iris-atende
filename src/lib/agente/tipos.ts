@@ -1,4 +1,5 @@
 import type { UsoChamada } from "./custos";
+import type { RegrasHospedagem } from "@/lib/reservas/regras";
 // Tipos compartilhados entre o agente (Pessoa B) e o canal/integrações (Pessoa A).
 // Mudanças aqui afetam os dois lados: combinar antes.
 
@@ -27,7 +28,7 @@ export interface ConfigIa {
 export interface ContextoConversa {
   empresaId: string;
   empresaNome: string;
-  nicho: "salao" | "clinica_odontologica" | "outro";
+  nicho: "salao" | "clinica_odontologica" | "pousada" | "outro";
   fuso: string;
   endereco: string | null;
   conversaId: string;
@@ -36,6 +37,8 @@ export interface ContextoConversa {
   clienteTelefone: string;
   config: ConfigIa;
   simulacao: boolean; // simulador do painel: nada é gravado de verdade
+  /** Reservas por diária (pousada). Vazio = a empresa não tem quartos cadastrados: a IA não oferece reservas. */
+  hospedagem?: RegrasHospedagem | null;
   /** Minutos desde a 1ª mensagem ainda sem resposta (IA estava fora do ar). Acima de 5, a IA pede desculpas. */
   atrasoMinutos?: number;
 }
@@ -70,6 +73,20 @@ export interface Operacoes {
   cancelar(e: { agendamento_id: string }): Promise<ResultadoFerramenta>;
   confirmarPresenca(e: { agendamento_id: string }): Promise<ResultadoFerramenta>;
   chamarAtendente(e: { motivo: string }): Promise<ResultadoFerramenta>;
+  // Reservas por diária (só quando a empresa tem quartos)
+  listarQuartos?(): Promise<ResultadoFerramenta>;
+  consultarQuartos?(e: { entrada: string; saida: string; hospedes: number }): Promise<ResultadoFerramenta>;
+  reservarQuarto?(e: {
+    quarto_id: string;
+    entrada: string;
+    saida: string;
+    hospedes: number;
+    nome_cliente?: string | null;
+    forma_pagamento?: FormaPagamento | null;
+  }): Promise<ResultadoFerramenta>;
+  minhasReservas?(): Promise<ResultadoFerramenta>;
+  remarcarReserva?(e: { reserva_id: string; entrada: string; saida: string; quarto_id?: string | null; hospedes?: number | null }): Promise<ResultadoFerramenta>;
+  cancelarReserva?(e: { reserva_id: string }): Promise<ResultadoFerramenta>;
 }
 
 export interface MensagemHistorico {

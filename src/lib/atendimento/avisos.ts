@@ -2,7 +2,14 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { enviarPeloCanal, canalAtivoDaEmpresa } from "./envio";
 
-export type TipoAviso = "agendamento_criado" | "agendamento_remarcado" | "agendamento_cancelado" | "atendente_solicitado";
+export type TipoAviso =
+  | "agendamento_criado"
+  | "agendamento_remarcado"
+  | "agendamento_cancelado"
+  | "atendente_solicitado"
+  | "reserva_criada"
+  | "reserva_remarcada"
+  | "reserva_cancelada";
 
 const MAX_TENTATIVAS = 5;
 
@@ -10,7 +17,13 @@ const MAX_TENTATIVAS = 5;
  * Passo fixo do código (não depende do agente lembrar): grava o aviso e tenta enviar na hora.
  * Se falhar, fica com status 'erro' e a varredura reenvia.
  */
-export async function avisarEmpresa(empresaId: string, tipo: TipoAviso, texto: string, agendamentoId: string | null) {
+export async function avisarEmpresa(
+  empresaId: string,
+  tipo: TipoAviso,
+  texto: string,
+  agendamentoId: string | null,
+  reservaId: string | null = null,
+) {
   const sb = supabaseAdmin();
   const { data: empresa } = await sb.from("empresas").select("telefone_aviso").eq("id", empresaId).single();
   const destino = empresa?.telefone_aviso?.replace(/\D/g, "") ?? "";
@@ -19,6 +32,7 @@ export async function avisarEmpresa(empresaId: string, tipo: TipoAviso, texto: s
     .insert({
       empresa_id: empresaId,
       agendamento_id: agendamentoId,
+      ...(reservaId ? { reserva_id: reservaId } : {}),
       tipo,
       destino: destino || "-",
       texto,

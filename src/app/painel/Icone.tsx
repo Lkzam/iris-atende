@@ -4,6 +4,8 @@ const CAMINHOS = {
   alertas: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0",
   conversas: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   agenda: "M3 6h18v15H3z M3 10h18 M8 3v4 M16 3v4",
+  quartos: "M3 19V6 M3 14h18v5 M21 14v-3a3 3 0 0 0-3-3h-7v6 M7 11.5h.01",
+  reservas: "M3 6h18v15H3z M3 10h18 M8 3v4 M16 3v4 M8 15l2.5 2.5L16 13",
   relatorio: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2",
   servicos: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z M7.5 7.5h.01",
   profissionais: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8",

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icone, type NomeIcone } from "./Icone";
 
-type Item = { href: string; nome: string; icone: NomeIcone; soDono?: boolean };
+type Item = { href: string; nome: string; icone: NomeIcone; soDono?: boolean; soHospedagem?: boolean };
 
 const GRUPOS: { titulo: string; itens: Item[] }[] = [
   {
@@ -13,12 +13,14 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
       { href: "/painel/alertas", nome: "Alertas", icone: "alertas" },
       { href: "/painel/conversas", nome: "Conversas", icone: "conversas" },
       { href: "/painel/agenda", nome: "Agenda", icone: "agenda" },
+      { href: "/painel/reservas", nome: "Reservas", icone: "reservas", soHospedagem: true },
       { href: "/painel/relatorio", nome: "Relatório do mês", icone: "relatorio" },
     ],
   },
   {
     titulo: "Atendimento",
     itens: [
+      { href: "/painel/quartos", nome: "Quartos", icone: "quartos", soHospedagem: true },
       { href: "/painel/servicos", nome: "Serviços", icone: "servicos" },
       { href: "/painel/profissionais", nome: "Profissionais e horários", icone: "profissionais" },
       { href: "/painel/fluxo", nome: "Mapa do atendimento", icone: "fluxo" },
@@ -42,7 +44,7 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
 ];
 
 /** Menu lateral: marca a página atual (aria-current) para a pessoa saber onde está. */
-export function Menu({ alertas = 0, dono = false }: { alertas?: number; dono?: boolean }) {
+export function Menu({ alertas = 0, dono = false, hospedagem = false }: { alertas?: number; dono?: boolean; hospedagem?: boolean }) {
   const caminho = usePathname();
   const ativo = (href: string) => (href === "/painel" ? caminho === href : caminho.startsWith(href));
   return (
@@ -50,7 +52,7 @@ export function Menu({ alertas = 0, dono = false }: { alertas?: number; dono?: b
       {GRUPOS.map((g) => (
         <div className="grupo-menu" key={g.titulo}>
           <span className="titulo-grupo">{g.titulo}</span>
-          {g.itens.filter((m) => dono || !m.soDono).map((m) => (
+          {g.itens.filter((m) => (dono || !m.soDono) && (hospedagem || !m.soHospedagem)).map((m) => (
             <Link key={m.href} href={m.href} title={m.nome} aria-current={ativo(m.href) ? "page" : undefined}>
               <Icone nome={m.icone} />
               <span className="rotulo">{m.nome}</span>

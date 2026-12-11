@@ -158,6 +158,8 @@ export interface DadosEvento {
   inicio: Date;
   fim: Date;
   fuso: string;
+  /** Evento de dia inteiro (reserva de hospedagem): datas AAAA-MM-DD, o fim é exclusivo (dia da saída). */
+  dias?: { inicio: string; fim: string };
 }
 
 /** ID de evento aceito pelo Google (base32hex: 0-9 e a-v). O UUID sem hífens serve. */
@@ -170,8 +172,9 @@ function corpoEvento(e: DadosEvento) {
     id: e.id,
     summary: e.titulo,
     description: e.descricao,
-    start: { dateTime: e.inicio.toISOString(), timeZone: e.fuso },
-    end: { dateTime: e.fim.toISOString(), timeZone: e.fuso },
+    ...(e.dias
+      ? { start: { date: e.dias.inicio }, end: { date: e.dias.fim }, transparency: "transparent" }
+      : { start: { dateTime: e.inicio.toISOString(), timeZone: e.fuso }, end: { dateTime: e.fim.toISOString(), timeZone: e.fuso } }),
     status: "confirmed",
   };
 }

@@ -528,3 +528,23 @@ pre.json {
   .jornada { grid-template-columns: 1fr; }
   .jornada li:not(:nth-child(3n))::after { display: none; }
 }
+
+/* Reservas por diária: grade de ocupação (quartos × noites) */
+.grade-ocupacao { overflow-x: auto; padding-bottom: 4px; }
+.go-linha { display: grid; grid-template-columns: 150px repeat(21, minmax(46px, 1fr)); gap: 3px; margin-bottom: 3px; min-width: 1150px; }
+.go-quarto { position: sticky; left: 0; z-index: 1; background: var(--superficie); font-weight: 600; font-size: 0.88rem; display: flex; flex-direction: column; justify-content: center; padding-right: 8px; }
+.go-quarto small, .go-dia small { font-weight: 400; color: var(--texto-2); font-size: 0.75rem; }
+.go-dia { display: flex; flex-direction: column; align-items: center; font-size: 0.78rem; font-weight: 600; padding: 4px 0; border-radius: 6px; }
+.go-dia.fds { background: var(--rebaixo); }
+.go-dia.hoje { box-shadow: inset 0 -2px 0 var(--destaque, #b3202a); }
+.go-celula { display: grid; place-items: center; height: 36px; border-radius: 6px; font-size: 0.82rem; font-variant-numeric: tabular-nums; font-weight: 600; }
+.go-celula.livre, .mini-cel.livre { background: var(--rebaixo); color: var(--texto-2); }
+.go-celula.parcial, .mini-cel.parcial { background: var(--alerta-suave); color: var(--alerta); }
+.go-celula.lotado, .mini-cel.lotado { background: var(--perigo-suave); color: var(--perigo); }
+.legenda-ocupacao { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mini-cel { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: middle; }
+.lista-quartos { display: grid; gap: 12px; }
+.quarto-linha { border: 1px solid var(--linha); border-radius: 12px; padding: 12px; }
+.quarto-linha.inativo { opacity: 0.6; }
+.tabela-rolavel { overflow-x: auto; }
+tr.apagada td { color: var(--texto-2); }

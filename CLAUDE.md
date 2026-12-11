@@ -68,6 +68,12 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   a tela de cadastro manda para o painel nesse caso e trava o botão (clique duplo criou 2 empresas em 11/12/2026).
 - **Senha e equipe**: "Esqueci minha senha" e convites caem em `/auth/redefinir` → `/nova-senha`. Convite (só o dono, `/painel/usuarios`,
   até 10) usa `generateLink` + e-mail próprio; papel `atendente` não convida nem cancela assinatura. Um login = uma empresa.
+- **Reservas por diária (pousada)** (migração 0013, `src/lib/reservas/`): tipos de quarto com quantidade (`quartos`); reserva ocupa as
+  noites de `entrada` até a véspera de `saida`. Trava no banco (`criar_reserva`/`remarcar_reserva`/`cancelar_reserva`, `FOR UPDATE` no quarto,
+  conta reservas por noite, `chave_idempotencia`): nunca passa da quantidade. Ferramentas da IA só entram se a empresa tem quarto ativo
+  (`definicoesDaEmpresa`). Sinal opcional (`config_ia.reserva_sinal_pct`, exige chave Pix): reserva fica `aguardando_sinal` segurando o quarto;
+  o dono marca "Sinal recebido" em `/painel/reservas`; vencido o prazo, `expirar_sinais` cancela na varredura. Google = evento de dia inteiro.
+  Fora por enquanto: preço por temporada/fim de semana, escolher número do quarto, lista de espera, restaurante.
 - **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`).
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 

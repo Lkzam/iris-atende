@@ -15,9 +15,13 @@ export interface Template {
   faq: string;
   regras: string;
   expediente: { dias: number[]; inicio: string; fim: string };
+  /** Hospedagem: tipos de quarto de exemplo (o dono ajusta em Quartos). */
+  quartos?: { nome: string; descricao: string; quantidade: number; hospedes_max: number; diaria_centavos: number }[];
 }
 
-export const TEMPLATES: Record<"salao" | "clinica_odontologica" | "outro", Template> = {
+export type Nicho = "salao" | "clinica_odontologica" | "pousada" | "outro";
+
+export const TEMPLATES: Record<Nicho, Template> = {
   salao: {
     servicos: [
       { nome: "Corte feminino", duracao_min: 60, tipo_preco: "a_partir_de", preco_centavos: 8000 },
@@ -44,6 +48,18 @@ export const TEMPLATES: Record<"salao" | "clinica_odontologica" | "outro", Templ
     faq: "Atendemos convênios? Confirme com a equipe (chame um atendente).",
     regras: "Em caso de dor forte, sangramento ou urgência, chame um atendente imediatamente.",
     expediente: { dias: [1, 2, 3, 4, 5], inicio: "08:00", fim: "18:00" },
+  },
+  pousada: {
+    servicos: [],
+    quartos: [
+      { nome: "Quarto casal", descricao: "Cama de casal, banheiro privativo e ar-condicionado.", quantidade: 4, hospedes_max: 2, diaria_centavos: 25000 },
+      { nome: "Quarto família", descricao: "Cama de casal e duas de solteiro, banheiro privativo.", quantidade: 2, hospedes_max: 4, diaria_centavos: 38000 },
+    ],
+    tom: "Acolhedor e prestativo, como a recepção de uma pousada. Frases curtas.",
+    boasVindas: "Olá! Seja bem-vindo(a) 🏡 Posso te ajudar a ver quartos disponíveis, valores e fazer sua reserva.",
+    faq: "Café da manhã: incluso na diária.\nEstacionamento: gratuito no local.\nPets: consulte a equipe.",
+    regras: "Se o cliente pedir algo especial (berço, cama extra, chegada fora do horário), anote e chame um atendente para confirmar.",
+    expediente: { dias: [], inicio: "08:00", fim: "20:00" },
   },
   outro: {
     servicos: [{ nome: "Atendimento", duracao_min: 60, tipo_preco: "sob_orcamento", preco_centavos: null }],

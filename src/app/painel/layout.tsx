@@ -7,6 +7,7 @@ import { Menu } from "./Menu";
 import { assinaturaDaEmpresa, tetoDaEmpresa } from "@/lib/assinatura/servidor";
 import { avisoDoPainel } from "@/lib/assinatura/situacao";
 import { TelaAssinatura } from "./assinatura/Tela";
+import { EMAIL_SUPORTE } from "@/lib/suporte";
 
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
   const sessao = await exigirEmpresa();
@@ -47,6 +48,10 @@ export default async function LayoutPainel({ children }: { children: React.React
           Tela da equipe ↗
         </Link>
         <Menu alertas={total} dono={sessao.papel === "dono"} />
+        <div className="suporte-lateral">
+          <span>Dúvidas, erros ou contato:</span>
+          <a href={`mailto:${EMAIL_SUPORTE}`}>{EMAIL_SUPORTE}</a>
+        </div>
         <form action={sair} className="sair">
           <button type="submit" className="fantasma">
             Sair

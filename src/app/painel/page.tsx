@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EMAIL_SUPORTE } from "@/lib/suporte";
 import { agoraMs } from "@/lib/tempo";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -116,6 +117,14 @@ export default async function Inicio() {
               </tbody>
             </table>
           )}
+        </section>
+        <section className="cartao">
+          <h2>Precisa de ajuda?</h2>
+          <p className="sutil">
+            Para tirar dúvidas, reportar um erro ou falar com a gente sobre qualquer assunto, mande um e-mail para{" "}
+            <a href={`mailto:${EMAIL_SUPORTE}`}>{EMAIL_SUPORTE}</a>. Se for um erro, conte o que estava fazendo e, se
+            puder, mande um print da tela.
+          </p>
         </section>
       </div>
     </>

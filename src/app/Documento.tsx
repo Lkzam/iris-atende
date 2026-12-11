@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { env } from "@/lib/env";
 import { Marca } from "@/app/Marca";
+import { EMAIL_SUPORTE } from "@/lib/suporte";
 
 export const ATUALIZADO_EM = "9 de dezembro de 2026";
 
 /** Quem responde pelo serviço e o e-mail de contato, vindos de LEGAL_RESPONSAVEL e LEGAL_EMAIL. */
 export function contatoLegal() {
   const responsavel = env("LEGAL_RESPONSAVEL").trim();
-  const email = env("LEGAL_EMAIL").trim();
+  const email = env("LEGAL_EMAIL").trim() || EMAIL_SUPORTE;
   return {
     responsavel: responsavel || "equipe do Iris Atende",
-    email: email ? <a href={`mailto:${email}`}>{email}</a> : <>o contato informado no painel</>,
+    email: <a href={`mailto:${email}`}>{email}</a>,
   };
 }
 

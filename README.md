@@ -13,6 +13,7 @@ marca, remarca e cancela, manda lembrete e avisa a equipe. O dono acompanha tudo
 [![Supabase](https://img.shields.io/badge/Supabase_·_Postgres-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![Claude](https://img.shields.io/badge/Claude_Haiku_5.5-D97757?logo=anthropic&logoColor=white)](https://www.anthropic.com)
 [![Testes](https://img.shields.io/badge/testes-197_passando-2e9e5b)](#testes)
+[![1º lugar no Mamãe Virei Dev](https://img.shields.io/badge/🏆_1º_lugar-Mamãe_Virei_Dev-1f5fae)](#reconhecimento)
 [![Licença](https://img.shields.io/badge/licença-todos_os_direitos_reservados-e5383b)](LICENSE)
 [![Vercel](https://img.shields.io/badge/no_ar_na-Vercel-000000?logo=vercel&logoColor=white)](https://iris-atende.vercel.app)
 
@@ -28,6 +29,13 @@ https://github.com/user-attachments/assets/eabf2ffa-64d4-4225-98aa-3638519726ca
 
 
 > Vídeo de lançamento de 30 s feito em código (motion design com React, sem editor de vídeo).
+
+## Reconhecimento
+
+🏆 **1º lugar geral no ranking do [Mamãe Virei Dev](https://mamaevireidev.com.br/)** (dezembro de 2026), o ranking de SaaS
+feitos por devs brasileiros: projeto com mais pontos na semana, entre todas as categorias.
+
+![Iris Atende em 1º lugar no ranking do Mamãe Virei Dev](docs/img/ranking-mamae-virei-dev.png)
 
 ## Em produção
 

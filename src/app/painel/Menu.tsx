@@ -53,7 +53,8 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
 /** Menu lateral: marca a página atual (aria-current) para a pessoa saber onde está. */
 export function Menu({ alertas = 0, dono = false }: { alertas?: number; dono?: boolean }) {
   const caminho = usePathname();
-  const ativo = (href: string) => (href === "/painel" ? caminho === href : caminho.startsWith(href));
+  // "/painel/reservas" não pode acender junto com "/painel/reservas-mesa": compara o caminho inteiro ou uma subpágina.
+  const ativo = (href: string) => caminho === href || (href !== "/painel" && caminho.startsWith(`${href}/`));
   return (
     <>
       {GRUPOS.map((g) => (

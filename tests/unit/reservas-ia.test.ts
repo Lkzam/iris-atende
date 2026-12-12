@@ -110,3 +110,9 @@ describe("lembrete da reserva", () => {
     expect(t).toContain("14:00");
   });
 });
+
+describe("hospedagem aparece quando o cliente pergunta o que a empresa oferece", () => {
+  it("manda citar a hospedagem junto com os serviços", () => {
+    expect(promptDaEmpresa({ ...base, hospedagem: REGRAS_PADRAO })).toContain("cite a hospedagem junto com os serviços");
+  });
+});

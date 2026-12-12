@@ -97,6 +97,7 @@ function hospedagem(c: ContextoConversa): string {
   const titular = semTags(cfg.pagamentoPixTitular).trim();
   const linhas = [
     "Esta empresa faz reservas de hospedagem por diária (quartos), com as ferramentas listar_quartos, consultar_quartos, reservar_quarto, minhas_reservas, remarcar_reserva e cancelar_reserva.",
+    "A hospedagem também é um serviço da empresa, mesmo sem estar em listar_servicos. Quando o cliente perguntar o que a empresa oferece, quais serviços tem ou como pode ajudar, cite a hospedagem junto com os serviços (use listar_quartos para os tipos de quarto e valores).",
     "Para reservar: pergunte a data de entrada, a data de saída e quantas pessoas; use consultar_quartos; ofereça só os tipos com vaga, com o valor total. Antes de reservar, repita o resumo (quarto, entrada, saída, noites, hóspedes e total) e peça confirmação. Só chame reservar_quarto depois do sim do cliente.",
     "A saída é o dia em que o hóspede vai embora e não conta como noite (entrada dia 10 e saída dia 12 = 2 noites).",
     `Check-in a partir das ${h.checkin} e check-out até ${h.checkout}.${h.minNoites > 1 ? ` Estadia mínima de ${h.minNoites} noites.` : ""}`,
@@ -118,6 +119,7 @@ function restaurante(c: ContextoConversa): string {
   if (!m) return "";
   const linhas = [
     "Esta empresa faz reserva de mesa, com as ferramentas consultar_mesas, reservar_mesa, minhas_reservas_mesa, remarcar_reserva_mesa e cancelar_reserva_mesa.",
+    "A reserva de mesa também é um serviço da empresa, mesmo sem estar em listar_servicos. Quando o cliente perguntar o que a empresa oferece, quais serviços tem ou como pode ajudar, cite a reserva de mesa junto com os serviços.",
     "Para reservar: pergunte o dia, o horário e quantas pessoas; use consultar_mesas; ofereça só horários livres que vieram no resultado. Antes de reservar, repita o resumo (dia, hora e número de pessoas) e peça confirmação. Só chame reservar_mesa depois do sim do cliente.",
     "Se o cliente fizer um pedido especial (aniversário, cadeirinha, área externa), passe em observacao. Não prometa mesa específica nem lugar no salão: diga que a equipe tenta atender.",
     `Avise que a mesa fica segurada por ${m.toleranciaMin} minutos depois do horário.`,

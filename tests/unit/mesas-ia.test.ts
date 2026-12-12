@@ -106,3 +106,10 @@ describe("lembrete da mesa", () => {
     expect(t).toContain("15 minutos");
   });
 });
+
+describe("reservas aparecem quando o cliente pergunta o que a empresa oferece", () => {
+  it("restaurante e hospedagem mandam citar a reserva junto com os serviços", () => {
+    const p = promptDaEmpresa({ ...base, mesas: REGRAS_MESA_PADRAO });
+    expect(p).toContain("cite a reserva de mesa junto com os serviços");
+  });
+});

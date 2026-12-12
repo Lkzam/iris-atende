@@ -744,8 +744,8 @@ export function ConteudoAjuda() {
         <h2>Pousada: reservas por diária</h2>
         <p className="sutil">
           Para hospedagem a IA não marca horário: ela reserva <strong>noites</strong> num tipo de quarto. As telas{" "}
-          <Link href="/painel/quartos">Quartos</Link> e <Link href="/painel/reservas">Reservas</Link> aparecem no menu assim que você
-          cadastra o primeiro quarto.
+          <Link href="/painel/quartos">Quartos</Link> e <Link href="/painel/reservas">Reservas de quarto</Link> ficam no grupo “Reservas” do menu
+          lateral.
         </p>
         <div className="ajuda-dupla">
           <div>
@@ -811,7 +811,7 @@ export function ConteudoAjuda() {
         <h2>Restaurante: reserva de mesa</h2>
         <p className="sutil">
           Para restaurante a IA reserva <strong>mesa num horário</strong>. As telas <Link href="/painel/mesas">Mesas</Link> e{" "}
-          <Link href="/painel/reservas-mesa">Reservas de mesa</Link> aparecem no menu assim que você cadastra a primeira mesa.
+          <Link href="/painel/reservas-mesa">Reservas de mesa</Link> ficam no grupo “Reservas” do menu lateral.
         </p>
         <div className="ajuda-dupla">
           <div>

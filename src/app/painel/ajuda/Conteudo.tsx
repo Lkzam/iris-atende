@@ -300,6 +300,109 @@ function DiagramaOcupacao() {
   );
 }
 
+/** Desenho de uma mesa vista de cima, com as cadeiras em volta. */
+function MesaDesenho({ x, y, lugares, estado }: { x: number; y: number; lugares: 2 | 4; estado: "ocupada" | "livre" | "escolhida" }) {
+  const larg = lugares === 2 ? 60 : 76;
+  const alt = 34;
+  const fundo = estado === "ocupada" ? "var(--perigo-suave)" : estado === "escolhida" ? "var(--ok)" : "var(--superficie)";
+  const borda = estado === "ocupada" ? "var(--perigo)" : estado === "escolhida" ? "var(--ok)" : "var(--texto-2)";
+  const cadeiras =
+    lugares === 2
+      ? [
+          [x - 9, y + alt / 2],
+          [x + larg + 9, y + alt / 2],
+        ]
+      : [
+          [x + 20, y - 9],
+          [x + larg - 20, y - 9],
+          [x + 20, y + alt + 9],
+          [x + larg - 20, y + alt + 9],
+        ];
+  return (
+    <g>
+      {cadeiras.map(([cx, cy]) => (
+        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="6" fill="var(--rebaixo)" stroke={borda} strokeWidth="1.2" />
+      ))}
+      <rect x={x} y={y} width={larg} height={alt} rx="8" fill={fundo} stroke={borda} strokeWidth="1.6" />
+      {estado !== "livre" && (
+        <text x={x + larg / 2} y={y + 22} textAnchor="middle" fontSize="11" fontWeight="700" fill={estado === "ocupada" ? "var(--perigo)" : "#fff"}>
+          {estado === "ocupada" ? "ocupada" : "casal"}
+        </text>
+      )}
+    </g>
+  );
+}
+
+/** Diagrama do restaurante: menor mesa livre que cabe o grupo + tempo de mesa. */
+function DiagramaMesas() {
+  const hora = (h: number) => 150 + (h - 18) * 76; // eixo das 18h às 23h
+  return (
+    <svg className="diagrama" viewBox="0 0 560 300" role="img" aria-labelledby="mesas-titulo">
+      <title id="mesas-titulo">
+        Exemplo às 20h: as 3 mesas para 2 estão ocupadas, então o casal que pede 20h vai para a mesa para 4 que está livre. Embaixo, uma
+        reserva das 19h segura a mesa por 2 horas e às 21h a mesa volta a ficar livre.
+      </title>
+      <text x="20" y="22" fontSize="13" fontWeight="700" fill="var(--texto)">
+        Casal pede mesa às 20h
+      </text>
+      <text x="20" y="62" fontSize="14" fontWeight="700" fill="var(--texto)">
+        Mesa para 2
+      </text>
+      <text x="20" y="80" fontSize="12" fill="var(--texto-2)">
+        3 mesas
+      </text>
+      {[0, 1, 2].map((i) => (
+        <MesaDesenho key={i} x={160 + i * 90} y={50} lugares={2} estado="ocupada" />
+      ))}
+      <text x="446" y="72" fontSize="12" fontWeight="700" fill="var(--perigo)">
+        lotadas
+      </text>
+      <text x="20" y="134" fontSize="14" fontWeight="700" fill="var(--texto)">
+        Mesa para 4
+      </text>
+      <text x="20" y="152" fontSize="12" fill="var(--texto-2)">
+        2 mesas
+      </text>
+      <MesaDesenho x={160} y={122} lugares={4} estado="ocupada" />
+      <MesaDesenho x={270} y={122} lugares={4} estado="escolhida" />
+      <text x="362" y="138" fontSize="12" fontWeight="700" fill="var(--ok)">
+        ← a IA põe o casal aqui
+      </text>
+      <text x="362" y="154" fontSize="12" fill="var(--texto-2)">
+        (menor mesa livre que cabe)
+      </text>
+
+      {/* Tempo de mesa */}
+      <text x="20" y="214" fontSize="14" fontWeight="700" fill="var(--texto)">
+        Tempo de mesa
+      </text>
+      <text x="20" y="232" fontSize="12" fill="var(--texto-2)">
+        padrão 2 horas
+      </text>
+      <line x1={hora(18)} y1="250" x2={hora(23)} y2="250" stroke="var(--linha)" strokeWidth="2" />
+      {[18, 19, 20, 21, 22, 23].map((h) => (
+        <g key={h}>
+          <line x1={hora(h)} y1="245" x2={hora(h)} y2="255" stroke="var(--texto-2)" strokeWidth="1.2" />
+          <text x={hora(h)} y="272" textAnchor="middle" fontSize="12" fill="var(--texto-2)">
+            {h}h
+          </text>
+        </g>
+      ))}
+      <rect x={hora(19)} y="200" width={hora(21) - hora(19)} height="32" rx="16" fill="var(--escuro)" />
+      <text x={(hora(19) + hora(21)) / 2} y="221" textAnchor="middle" fontSize="13" fontWeight="600" fill="#fff">
+        Reserva das 19h
+      </text>
+      <rect x={hora(21) + 4} y="200" width={hora(23) - hora(21) - 4} height="32" rx="16" fill="none" stroke="var(--ok)" strokeWidth="1.6" strokeDasharray="5 4" />
+      <text x={(hora(21) + hora(23)) / 2 + 2} y="221" textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--ok)">
+        livre de novo
+      </text>
+      <text x="20" y="294" fontSize="12" fill="var(--texto-2)">
+        A tolerância de atraso (padrão 15 min) conta dentro dessas 2 horas.
+      </text>
+    </svg>
+  );
+}
+
 type Tela = { ancora: string; nome: string; href: string; img?: string; serve: string; dicas: string[] };
 
 const TELAS: { grupo: string; telas: Tela[] }[] = [
@@ -710,26 +813,29 @@ export function ConteudoAjuda() {
           Para restaurante a IA reserva <strong>mesa num horário</strong>. As telas <Link href="/painel/mesas">Mesas</Link> e{" "}
           <Link href="/painel/reservas-mesa">Reservas de mesa</Link> aparecem no menu assim que você cadastra a primeira mesa.
         </p>
-        <ul className="lista-ajuda">
-          <li>
-            Você cadastra o <strong>tamanho</strong> da mesa e quantas tem: “Mesa para 2” × 6, “Mesa para 4” × 4. A IA põe o grupo na
-            <strong> menor mesa livre que cabe</strong>: casal vai para a de 2; se as de 2 lotarem naquele horário, vai para a de 4.
-          </li>
-          <li>
-            Cada reserva <strong>segura a mesa</strong> pelo tempo de mesa (padrão 2 horas). Uma mesa reservada às 19:00 volta a ficar
-            livre às 21:00.
-          </li>
-          <li>
-            Os horários vão de 30 em 30 minutos (ou 15 / 60) dentro das faixas que você colocou para cada dia. Feriado fechado: use um
-            bloqueio para “todos” em Profissionais e horários.
-          </li>
-          <li>
-            Não tem sinal: a IA avisa a <strong>tolerância de atraso</strong> (padrão 15 minutos) e manda lembrete antes do horário.
-          </li>
-          <li>
-            Grupo acima do limite (padrão 10 pessoas) vai para a equipe pelo alerta; a IA não reserva sozinha.
-          </li>
-        </ul>
+        <div className="ajuda-dupla">
+          <div>
+            <ul className="lista-ajuda">
+              <li>
+                Você cadastra o <strong>tamanho</strong> da mesa e quantas tem: “Mesa para 2” × 3, “Mesa para 4” × 2. A IA põe o grupo na
+                <strong> menor mesa livre que cabe</strong>. No exemplo ao lado as mesas de 2 estão lotadas às 20h, então o casal vai para a de 4.
+              </li>
+              <li>
+                Cada reserva <strong>segura a mesa</strong> pelo tempo de mesa (padrão 2 horas). Uma mesa reservada às 19h volta a ficar
+                livre às 21h.
+              </li>
+              <li>
+                Os horários vão de 30 em 30 minutos (ou 15 / 60) dentro das faixas que você colocou para cada dia. Feriado fechado: use um
+                bloqueio para “todos” em Profissionais e horários.
+              </li>
+              <li>
+                Não tem sinal: a IA avisa a <strong>tolerância de atraso</strong> (padrão 15 minutos) e manda lembrete antes do horário.
+              </li>
+              <li>Grupo acima do limite (padrão 10 pessoas) vai para a equipe pelo alerta; a IA não reserva sozinha.</li>
+            </ul>
+          </div>
+          <DiagramaMesas />
+        </div>
         <h3 className="subtitulo-ajuda">Como uma reserva de mesa acontece</h3>
         <ol className="jornada">
           {RESERVA_MESA.map((j, i) => (

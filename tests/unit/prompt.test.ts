@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nomeSeguro, promptDaEmpresa, promptDoMomento, semTags } from "@/lib/agente/prompt";
+import { nomeSeguro, promptDaEmpresa, promptDoMomento, REGRAS_FIXAS, semTags } from "@/lib/agente/prompt";
 import type { ContextoConversa } from "@/lib/agente/tipos";
 
 const base: ContextoConversa = {
@@ -113,5 +113,12 @@ describe("IA voltou depois de cair", () => {
     expect(promptDoMomento({ ...base, atrasoMinutos: 12 }, agora, false)).toContain("pedindo desculpas");
     expect(promptDoMomento({ ...base, atrasoMinutos: 2 }, agora, false)).not.toContain("desculpas");
     expect(promptDoMomento(base, agora, false)).not.toContain("desculpas");
+  });
+});
+
+describe("histórico sem os resultados das ferramentas", () => {
+  it("a IA sabe que as consultas anteriores aconteceram e não pede desculpas por elas", () => {
+    expect(REGRAS_FIXAS).toContain("consultas às ferramentas feitas em respostas anteriores não aparecem");
+    expect(REGRAS_FIXAS).toContain("Nunca diga que informou algo sem consultar");
   });
 });

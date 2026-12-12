@@ -26,7 +26,7 @@ const RAMOS: Ramo[] = [
     titulo: "2. Conectar",
     cor: "var(--ok)",
     lado: "dir",
-    y: 140,
+    y: 100,
     filhos: [
       { nome: "WhatsApp da empresa", ancora: "whatsapp" },
       { nome: "Google Agenda", ancora: "google" },
@@ -50,11 +50,22 @@ const RAMOS: Ramo[] = [
     titulo: "4. Acompanhar",
     cor: "var(--alerta)",
     lado: "dir",
-    y: 400,
+    y: 270,
     filhos: [
       { nome: "Relatório do mês", ancora: "relatorio" },
       { nome: "Usuários", ancora: "usuarios" },
       { nome: "Assinatura", ancora: "assinatura" },
+    ],
+  },
+  {
+    titulo: "5. Pousada",
+    cor: "var(--destaque)",
+    lado: "dir",
+    y: 440,
+    filhos: [
+      { nome: "Como funciona", ancora: "pousada" },
+      { nome: "Quartos", ancora: "quartos" },
+      { nome: "Reservas", ancora: "reservas" },
     ],
   },
 ];
@@ -67,7 +78,7 @@ function MapaMental() {
   const cy = A / 2;
   return (
     <svg className="mapa-mental" viewBox={`0 0 ${L} ${A}`} role="img" aria-labelledby="mapa-titulo">
-      <title id="mapa-titulo">Mapa mental do painel: configurar, conectar, dia a dia e acompanhar</title>
+      <title id="mapa-titulo">Mapa mental do painel: configurar, conectar, dia a dia, acompanhar e, para pousadas, quartos e reservas</title>
       {RAMOS.map((r) => {
         const bx = r.lado === "esq" ? 330 : L - 330;
         const fx = r.lado === "esq" ? 120 : L - 120;
@@ -520,7 +531,7 @@ export function ConteudoAjuda() {
         <h2>Mapa do painel</h2>
         <p className="sutil">
           O painel tem quatro partes. Faça na ordem: primeiro <strong>configure</strong> e <strong>conecte</strong>; depois é só
-          acompanhar o <strong>dia a dia</strong>.
+          acompanhar o <strong>dia a dia</strong>. Pousadas usam também a quinta parte, de <strong>quartos e reservas</strong>.
         </p>
         <MapaMental />
         <MapaLista />

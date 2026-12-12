@@ -548,3 +548,4 @@ pre.json {
 .quarto-linha.inativo { opacity: 0.6; }
 .tabela-rolavel { overflow-x: auto; }
 tr.apagada td { color: var(--texto-2); }
+.subtitulo-ajuda { margin: 22px 0 4px; font-size: 1.02rem; }

@@ -150,6 +150,15 @@ const JORNADA = [
   { icone: "⏰", titulo: "Lembrete", texto: "Antes do horário, a IA lembra o cliente e pede confirmação." },
 ];
 
+const RESERVA = [
+  { icone: "💬", titulo: "Cliente pede", texto: "Diz as datas de entrada e saída e quantas pessoas." },
+  { icone: "🛏️", titulo: "IA consulta", texto: "Mostra só os quartos com vaga e que comportam o grupo, já com o valor total." },
+  { icone: "✅", titulo: "Confirma", texto: "Repete o resumo (quarto, noites, valor) e só reserva depois do “sim”." },
+  { icone: "📲", titulo: "Você é avisado", texto: "A reserva aparece em Reservas, no Google (dia inteiro) e no WhatsApp de avisos." },
+  { icone: "💸", titulo: "Sinal (se ligado)", texto: "A IA manda o Pix; você confere e marca “Sinal recebido”." },
+  { icone: "⏰", titulo: "Lembrete", texto: "Antes do check-in, a IA lembra o hóspede e pede confirmação." },
+];
+
 /** Diagrama Serviços × Profissionais: um serviço pode ter vários profissionais e vice-versa. */
 function DiagramaServicos() {
   const servicos = ["Corte", "Escova", "Manicure"];
@@ -200,6 +209,70 @@ function DiagramaServicos() {
           </text>
         </g>
       ))}
+    </svg>
+  );
+}
+
+/** Exemplo de ocupação: 3 quartos casal, cada coluna é uma noite; a saída não conta como noite. */
+function DiagramaOcupacao() {
+  const noites = [
+    { dia: "sex 10", ocupados: 1 },
+    { dia: "sáb 11", ocupados: 3 },
+    { dia: "dom 12", ocupados: 2 },
+    { dia: "seg 13", ocupados: 0 },
+  ];
+  const total = 3;
+  const x = (i: number) => 150 + i * 100;
+  const cor = (n: number) =>
+    n === 0
+      ? { fundo: "var(--rebaixo)", texto: "var(--texto-2)" }
+      : n >= total
+        ? { fundo: "var(--perigo-suave)", texto: "var(--perigo)" }
+        : { fundo: "var(--alerta-suave)", texto: "var(--alerta)" };
+  return (
+    <svg className="diagrama" viewBox="0 0 560 252" role="img" aria-labelledby="ocup-titulo">
+      <title id="ocup-titulo">
+        Exemplo com 3 quartos casal: sexta 1 de 3 ocupado, sábado lotado com 3 de 3, domingo 2 de 3, segunda livre. Uma reserva de
+        sexta a domingo ocupa só as noites de sexta e sábado.
+      </title>
+      <text x="20" y="62" fontSize="14" fontWeight="700" fill="var(--texto)">
+        Quarto casal
+      </text>
+      <text x="20" y="80" fontSize="12" fill="var(--texto-2)">
+        3 quartos
+      </text>
+      {noites.map((n, i) => {
+        const c = cor(n.ocupados);
+        return (
+          <g key={n.dia}>
+            <text x={x(i) + 44} y="26" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--texto-2)">
+              {n.dia}
+            </text>
+            <rect x={x(i)} y="40" width="88" height="46" rx="8" fill={c.fundo} />
+            <text x={x(i) + 44} y="69" textAnchor="middle" fontSize="16" fontWeight="700" fill={c.texto}>
+              {n.ocupados}/{total}
+            </text>
+          </g>
+        );
+      })}
+      <text x={x(1) + 44} y="104" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--perigo)">
+        lotado: a IA recusa
+      </text>
+      {/* Uma estadia de sexta a domingo */}
+      <rect x={x(0)} y="132" width="188" height="34" rx="17" fill="var(--escuro)" />
+      <text x={x(0) + 94} y="154" textAnchor="middle" fontSize="13" fontWeight="600" fill="#fff">
+        Reserva: 2 noites
+      </text>
+      <line x1={x(2) + 6} y1="149" x2={x(2) + 80} y2="149" stroke="var(--texto-2)" strokeWidth="2" strokeDasharray="4 4" />
+      <text x={x(0)} y="192" fontSize="13" fill="var(--texto-2)">
+        Entrada: sexta, check-in a partir das 14h
+      </text>
+      <text x={x(0)} y="212" fontSize="13" fill="var(--texto-2)">
+        Saída: domingo, check-out até 12h
+      </text>
+      <text x={x(0)} y="238" fontSize="13" fontWeight="600" fill="var(--texto)">
+        O domingo fica livre para o próximo hóspede.
+      </text>
     </svg>
   );
 }
@@ -260,6 +333,33 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         img: "/ajuda/simulador.png",
         serve: "Um WhatsApp de mentira para você conversar com a IA como se fosse um cliente, antes de ligar para valer.",
         dicas: ["Nada do teste é gravado na agenda nem enviado a ninguém.", "Teste de novo sempre que mudar serviços, horários ou o comportamento da IA."],
+      },
+    ],
+  },
+  {
+    grupo: "Pousada (reservas por diária)",
+    telas: [
+      {
+        ancora: "quartos",
+        nome: "Quartos",
+        href: "/painel/quartos",
+        serve: "Os tipos de quarto da hospedagem, quantos você tem de cada um, a diária e quantas pessoas cabem. Embaixo ficam as regras: check-in, check-out, mínimo de noites e sinal.",
+        dicas: [
+          "Cadastre o tipo, não cada quarto: “Quarto casal”, quantidade 4. A IA reserva até 4 na mesma noite.",
+          "A descrição é o que a IA conta ao cliente: cama, ar-condicionado, vista, café da manhã.",
+          "Desmarque “Ativo” para tirar um tipo de quarto das ofertas sem apagar as reservas dele.",
+        ],
+      },
+      {
+        ancora: "reservas",
+        nome: "Reservas",
+        href: "/painel/reservas",
+        serve: "A ocupação de cada noite (ex.: 3/4 = 3 de 4 quartos ocupados), a lista das próximas reservas e o formulário de reserva manual.",
+        dicas: [
+          "Reserva que chegou por telefone, balcão, Booking ou Airbnb: cadastre aqui para a IA não vender a mesma vaga.",
+          "Com sinal ligado, confira o Pix no banco e clique em “Sinal recebido”.",
+          "Depois da estadia, marque “Concluída” ou “Não veio”.",
+        ],
       },
     ],
   },
@@ -354,6 +454,14 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
 
 const DUVIDAS = [
   {
+    p: "Tenho uma pousada. O painel serve para mim?",
+    r: "Serve. Em vez de serviços com horário, cadastre os tipos de quarto em Quartos, com a quantidade de cada um. A IA reserva por diária e nunca passa do número de quartos da mesma noite. Veja a parte “Pousada: reservas por diária” desta página.",
+  },
+  {
+    p: "Um cliente reservou pelo Booking. A IA pode vender o mesmo quarto?",
+    r: "Só se a reserva não estiver no painel. Cadastre-a em Reservas → Nova reserva manual: ela ocupa a vaga e a IA deixa de oferecer aquele quarto naquelas noites.",
+  },
+  {
     p: "Posso ter vários funcionários e vários serviços?",
     r: "Sim. Cadastre todos os serviços em Serviços e todos os profissionais em Profissionais e horários. Depois, em cada profissional, marque os serviços que ele faz. Um serviço pode ter vários profissionais e um profissional pode fazer vários serviços.",
   },
@@ -401,6 +509,7 @@ export function ConteudoAjuda() {
         <a href="#mapa">Mapa do painel</a>
         <a href="#jornada">Como um agendamento acontece</a>
         <a href="#servicos-profissionais">Serviços e profissionais</a>
+        <a href="#pousada">Pousada: reservas por diária</a>
         <a href="#whatsapp">Conectar o WhatsApp</a>
         <a href="#google">Conectar o Google Agenda</a>
         <a href="#telas">Cada tela</a>
@@ -467,6 +576,73 @@ export function ConteudoAjuda() {
           </div>
           <DiagramaServicos />
         </div>
+      </section>
+
+      <section className="cartao" id="pousada">
+        <h2>Pousada: reservas por diária</h2>
+        <p className="sutil">
+          Para hospedagem a IA não marca horário: ela reserva <strong>noites</strong> num tipo de quarto. As telas{" "}
+          <Link href="/painel/quartos">Quartos</Link> e <Link href="/painel/reservas">Reservas</Link> aparecem no menu assim que você
+          cadastra o primeiro quarto.
+        </p>
+        <div className="ajuda-dupla">
+          <div>
+            <p>
+              Você cadastra o <strong>tipo</strong> de quarto e quantos tem dele. No exemplo ao lado são 3 quartos casal:
+            </p>
+            <ul className="lista-ajuda">
+              <li>
+                Sábado já tem 3 reservas (<strong>3/3</strong>): a IA diz que está lotado e oferece outro tipo de quarto ou outra data.
+              </li>
+              <li>Sexta e domingo ainda têm vaga, então a IA continua reservando.</li>
+              <li>
+                Quem entra na sexta e sai no domingo paga <strong>2 noites</strong>. O domingo fica livre para o próximo hóspede.
+              </li>
+              <li>A trava vale para tudo: reservas da IA e reservas feitas por você no painel.</li>
+            </ul>
+            <ol className="passos-numerados">
+              <li>
+                Em <Link href="/painel/quartos">Quartos</Link>, cadastre cada tipo com quantidade, máximo de hóspedes e diária.
+              </li>
+              <li>Embaixo, confira check-in, check-out, mínimo de noites e se quer cobrar sinal.</li>
+              <li>
+                Faça uma reserva de teste em <Link href="/painel/simulador">Testar a IA</Link> (no teste nada é gravado).
+              </li>
+            </ol>
+          </div>
+          <DiagramaOcupacao />
+        </div>
+
+        <h3 className="subtitulo-ajuda">Como uma reserva acontece</h3>
+        <ol className="jornada">
+          {RESERVA.map((j, i) => (
+            <li key={j.titulo}>
+              <span className="jornada-icone" aria-hidden="true">
+                {j.icone}
+              </span>
+              <span className="jornada-num">{i + 1}</span>
+              <strong>{j.titulo}</strong>
+              <span className="sutil">{j.texto}</span>
+            </li>
+          ))}
+        </ol>
+
+        <h3 className="subtitulo-ajuda">Sinal para garantir a reserva (opcional)</h3>
+        <p>
+          Em <Link href="/painel/quartos">Quartos → Regras da hospedagem</Link>, coloque a porcentagem do sinal (ex.: 30%) e o prazo para
+          pagar (ex.: 24 horas). É preciso ter a chave Pix cadastrada no <Link href="/painel/fluxo">Mapa do atendimento</Link>.
+        </p>
+        <ul className="lista-ajuda">
+          <li>
+            A IA manda a chave Pix com o valor do sinal e o prazo. A reserva fica <strong>aguardando sinal</strong> e já segura o quarto.
+          </li>
+          <li>
+            Você confere o Pix no app do banco e clica em <strong>Sinal recebido</strong> em{" "}
+            <Link href="/painel/reservas">Reservas</Link>. A IA nunca confirma pagamento sozinha.
+          </li>
+          <li>Se ninguém marcar até o prazo, a reserva é cancelada, o quarto volta a ficar livre e você recebe um aviso.</li>
+          <li>Sinal 0% = sem sinal: a reserva já sai confirmada.</li>
+        </ul>
       </section>
 
       <section className="cartao" id="whatsapp">

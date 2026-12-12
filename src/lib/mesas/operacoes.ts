@@ -2,6 +2,7 @@ import "server-only";
 import { DateTime } from "luxon";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sha256 } from "@/lib/cripto";
+import { criarComChave } from "@/lib/atendimento/chave";
 import type { ContextoConversa, Operacoes, ResultadoFerramenta } from "@/lib/agente/tipos";
 import { avisarEmpresa, type TipoAviso } from "@/lib/atendimento/avisos";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
@@ -16,7 +17,7 @@ type MetodosMesa = Pick<
 
 const SIMULACAO_ID = "00000000-0000-4000-8000-000000000002";
 
-type Resposta = { resultado: string; reserva?: { id: string; mesa_id: string }; motivo?: string; maximo?: number };
+type Resposta = { resultado: string; reserva?: { id: string; mesa_id: string; status?: string }; motivo?: string; maximo?: number };
 
 /** Ferramentas de reserva de mesa da IA. Empresa e cliente vêm do contexto do servidor, nunca do modelo. */
 export function operacoesDeMesa(
@@ -140,19 +141,21 @@ export function operacoesDeMesa(
       if (ctx.simulacao) return { ok: true, reserva: { id: SIMULACAO_ID, ...resumo } };
 
       const chave = sha256([ctx.conversaId, inicio, String(pessoas)].join("|"));
-      const { data: r, error } = await sb.rpc("criar_reserva_mesa", {
-        p_empresa: empresa,
-        p_cliente: ctx.clienteId,
-        p_conversa: ctx.conversaId,
-        p_inicio: data.toISOString(),
-        p_pessoas: pessoas,
-        p_chave: chave,
-        p_origem: "ia",
-        p_nome_cliente: nome_cliente?.trim() || null,
-        p_observacao: observacao?.trim() || null,
+      const res = await criarComChave<Resposta>(chave, (x) => x.reserva, async (p_chave) => {
+        const { data: r, error } = await sb.rpc("criar_reserva_mesa", {
+          p_empresa: empresa,
+          p_cliente: ctx.clienteId,
+          p_conversa: ctx.conversaId,
+          p_inicio: data.toISOString(),
+          p_pessoas: pessoas,
+          p_chave,
+          p_origem: "ia",
+          p_nome_cliente: nome_cliente?.trim() || null,
+          p_observacao: observacao?.trim() || null,
+        });
+        if (error) throw error;
+        return r as Resposta;
       });
-      if (error) throw error;
-      const res = r as Resposta;
       if (res.resultado !== "criado" && res.resultado !== "existente") return erroDoBanco(res);
       if (nome_cliente?.trim()) {
         await sb.from("clientes").update({ nome: nome_cliente.trim() }).eq("empresa_id", empresa).eq("id", ctx.clienteId);

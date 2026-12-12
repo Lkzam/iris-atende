@@ -2,6 +2,7 @@ import "server-only";
 import { DateTime } from "luxon";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sha256 } from "@/lib/cripto";
+import { criarComChave } from "@/lib/atendimento/chave";
 import type { ContextoConversa, Operacoes } from "@/lib/agente/tipos";
 import { avisarEmpresa, type TipoAviso } from "@/lib/atendimento/avisos";
 import { bloqueioDeAlteracao, faltaNome } from "@/lib/atendimento/regras";
@@ -171,25 +172,28 @@ export function operacoesDeReserva(ctx: ContextoConversa, regras: RegrasHospedag
       if (ctx.simulacao) return { ok: true, reserva: { id: SIMULACAO_ID, ...resumo } };
 
       const chave = sha256([ctx.conversaId, quarto.id, entrada, saida, String(hospedes)].join("|"));
-      const { data, error } = await sb.rpc("criar_reserva", {
-        p_empresa: empresa,
-        p_quarto: quarto.id,
-        p_cliente: ctx.clienteId,
-        p_conversa: ctx.conversaId,
-        p_entrada: entrada,
-        p_saida: saida,
-        p_hospedes: hospedes,
-        p_chave: chave,
-        p_origem: "ia",
-        p_status: r._sinal ? "aguardando_sinal" : "confirmada",
-        p_valor_centavos: r._total,
-        p_sinal_centavos: r._sinal,
-        p_sinal_prazo: prazo?.toISOString() ?? null,
-        p_forma_pagamento: pagamento,
-        p_nome_hospede: nome_cliente?.trim() || null,
+      type RespostaReserva = { resultado: string; reserva?: { id: string; status?: string }; motivo?: string; noites?: string[] };
+      const res = await criarComChave<RespostaReserva>(chave, (x) => x.reserva, async (p_chave) => {
+        const { data, error } = await sb.rpc("criar_reserva", {
+          p_empresa: empresa,
+          p_quarto: quarto.id,
+          p_cliente: ctx.clienteId,
+          p_conversa: ctx.conversaId,
+          p_entrada: entrada,
+          p_saida: saida,
+          p_hospedes: hospedes,
+          p_chave,
+          p_origem: "ia",
+          p_status: r._sinal ? "aguardando_sinal" : "confirmada",
+          p_valor_centavos: r._total,
+          p_sinal_centavos: r._sinal,
+          p_sinal_prazo: prazo?.toISOString() ?? null,
+          p_forma_pagamento: pagamento,
+          p_nome_hospede: nome_cliente?.trim() || null,
+        });
+        if (error) throw error;
+        return data as RespostaReserva;
       });
-      if (error) throw error;
-      const res = data as { resultado: string; reserva?: { id: string }; motivo?: string; noites?: string[] };
       if (res.resultado === "lotado") {
         return {
           ok: false,

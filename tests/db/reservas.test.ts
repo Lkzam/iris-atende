@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { comoUsuario, criarBanco, criarCenario, type Cenario } from "./banco-de-teste";
+import { criarComChave } from "@/lib/atendimento/chave";
 
 let db: PGlite;
 let a: Cenario;
@@ -220,5 +221,32 @@ describe("lembrete antes do check-in", () => {
 
     await db.query("update reservas set lembrete_enviado_em = now() where id = $1", [r.reserva!.id]);
     expect(await fila()).not.toContain(r.reserva!.id);
+  });
+});
+
+describe("cancelar e pedir de novo a mesma reserva na mesma conversa", () => {
+  it("cria uma reserva nova em vez de devolver a cancelada", async () => {
+    const pedir = () => criarComChave<Resultado>("mesma-chave", (x) => x.reserva, (chave) => reservar(a, suiteA, "2029-03-10", "2029-03-12", chave));
+    const primeira = await pedir();
+    expect(primeira.resultado).toBe("criado");
+    // sem o ajuste, a mesma chave devolve a reserva cancelada como 'existente'
+    expect((await reservar(a, suiteA, "2029-03-10", "2029-03-12", "mesma-chave")).resultado).toBe("existente");
+    await db.query("select public.cancelar_reserva($1, $2, $3)", [a.empresa, primeira.reserva!.id, a.cliente]);
+
+    const segunda = await pedir();
+    expect(segunda.resultado).toBe("criado");
+    expect(segunda.reserva!.id).not.toBe(primeira.reserva!.id);
+    expect(segunda.reserva!.status).toBe("confirmada");
+
+    // a mensagem repetida continua sem duplicar: devolve a reserva nova, que está valendo
+    const repetida = await pedir();
+    expect(repetida.resultado).toBe("existente");
+    expect(repetida.reserva!.id).toBe(segunda.reserva!.id);
+
+    // cancelou de novo e pediu de novo: outra reserva nova
+    await db.query("select public.cancelar_reserva($1, $2, $3)", [a.empresa, segunda.reserva!.id, a.cliente]);
+    const terceira = await pedir();
+    expect(terceira.resultado).toBe("criado");
+    expect([primeira.reserva!.id, segunda.reserva!.id]).not.toContain(terceira.reserva!.id);
   });
 });

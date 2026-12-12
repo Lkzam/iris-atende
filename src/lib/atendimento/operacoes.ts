@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { contaGoogleDaEmpresa } from "@/lib/google/conta";
 import { ocupadosManuais } from "@/lib/google/calendario";
 import { sha256 } from "@/lib/cripto";
+import { criarComChave } from "./chave";
 import {
   dataLocalIso,
   diasAPartirDe,
@@ -298,20 +299,23 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
         if (ctx.simulacao) return { ok: true, agendamento: { id: SIMULACAO_ID, ...resumo } }; // igual ao real: a IA não pode tratar como falha
 
         const chave = sha256([ctx.conversaId, servico.id, p.id, quando.toISOString()].join("|"));
-        const { data, error } = await sb.rpc("criar_agendamento", {
-          p_empresa: empresa,
-          p_profissional: p.id,
-          p_servico: servico.id,
-          p_cliente: ctx.clienteId,
-          p_conversa: ctx.conversaId,
-          p_inicio: quando.toISOString(),
-          p_fim: fim.toISOString(),
-          p_chave: chave,
-          p_origem: "ia",
-          p_preco_centavos: servico.preco_centavos,
+        type RespostaAgendamento = { resultado: string; agendamento?: { id: string; status?: string }; motivo?: string };
+        const r = await criarComChave<RespostaAgendamento>(chave, (x) => x.agendamento, async (p_chave) => {
+          const { data, error } = await sb.rpc("criar_agendamento", {
+            p_empresa: empresa,
+            p_profissional: p.id,
+            p_servico: servico.id,
+            p_cliente: ctx.clienteId,
+            p_conversa: ctx.conversaId,
+            p_inicio: quando.toISOString(),
+            p_fim: fim.toISOString(),
+            p_chave,
+            p_origem: "ia",
+            p_preco_centavos: servico.preco_centavos,
+          });
+          if (error) throw error;
+          return data as RespostaAgendamento;
         });
-        if (error) throw error;
-        const r = data as { resultado: string; agendamento?: { id: string }; motivo?: string };
         if (r.resultado === "conflito") continue; // alguém pegou o horário agora: tenta o próximo profissional
         if (r.resultado === "invalido") return { ok: false, erro: r.motivo ?? "Não foi possível agendar." };
 

@@ -11,6 +11,7 @@ import { lerPeriodo } from "@/lib/atendimento/formatos";
 import { horariosDoDia, ocupacaoPorHorario, type HorarioReserva } from "@/lib/mesas/regras";
 import { regrasDeMesa } from "@/lib/mesas/config";
 import { sincronizarReservaMesa } from "@/lib/mesas/google";
+import { IrParaData } from "../IrParaData";
 import { BotaoEnviar } from "../BotaoEnviar";
 
 /** A reserva é da empresa de quem está logado? (checado pela RLS antes de usar o cliente admin) */
@@ -174,6 +175,7 @@ export default async function ReservasMesa({ searchParams }: { searchParams: Pro
           </a>
           <a href={`?data=${outroDia(1)}`}>Próximo →</a>
         </nav>
+        <IrParaData parametro="data" valor={data} />
       </div>
       {msg && <div className={`aviso ${msg.classe}`}>{msg.texto}</div>}
 

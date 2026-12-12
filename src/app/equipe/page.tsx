@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { agoraMs } from "@/lib/tempo";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
+import { areasQueFecham } from "@/lib/fechamentos";
 import { montarDiaDaEquipe, type ColunaDia } from "@/lib/agenda/dia-da-equipe";
 import { Marca } from "@/app/Marca";
 import { Atualizar } from "@/app/painel/Atualizar";
@@ -27,7 +28,12 @@ export default async function TelaDaEquipe() {
   const [profissionais, horarios, bloqueios, agendamentos] = await Promise.all([
     sb.from("profissionais").select("id, nome").eq("empresa_id", s.empresaId).eq("ativo", true).order("nome"),
     sb.from("horarios_trabalho").select("profissional_id, dia_semana, inicio, fim").eq("empresa_id", s.empresaId).eq("dia_semana", local.weekday),
-    sb.from("bloqueios").select("id, profissional_id, periodo, motivo").eq("empresa_id", s.empresaId).overlaps("periodo", janela),
+    sb
+      .from("bloqueios")
+      .select("id, profissional_id, periodo, motivo")
+      .eq("empresa_id", s.empresaId)
+      .in("area", areasQueFecham("agenda"))
+      .overlaps("periodo", janela),
     sb
       .from("agendamentos")
       .select("id, profissional_id, periodo, status, clientes(nome), servicos(nome)")

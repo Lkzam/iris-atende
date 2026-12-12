@@ -18,6 +18,8 @@ import {
   type RegrasHospedagem,
 } from "./regras";
 import { sincronizarReserva } from "./google";
+import { fechamentosDaPousada } from "./fechamento";
+import { noitesFechadas } from "@/lib/fechamentos";
 
 interface Quarto {
   id: string;
@@ -64,6 +66,14 @@ export function operacoesDeReserva(ctx: ContextoConversa, regras: RegrasHospedag
     const { data, error } = await q;
     if (error) throw error;
     return data ?? [];
+  }
+
+  /** Erro para a IA se alguma noite cai num período em que a pousada está fechada. */
+  async function fechadoNoPeriodo(entrada: string, saida: string): Promise<string | null> {
+    const fechados = await fechamentosDaPousada(sb, empresa, entrada, saida, ctx.fuso);
+    const noites = noitesFechadas(fechados, entrada, saida, ctx.fuso);
+    if (noites.length === 0) return null;
+    return `A pousada está fechada na(s) noite(s) ${noites.map(dataCurta).join(", ")} e não aceita reserva nessas datas. Diga isso ao cliente e ofereça outras datas.`;
   }
 
   function resumoDaEstadia(q: Quarto, entrada: string, saida: string, hospedes: number) {
@@ -129,7 +139,7 @@ export function operacoesDeReserva(ctx: ContextoConversa, regras: RegrasHospedag
     },
 
     async consultarQuartos({ entrada, saida, hospedes }) {
-      const problema = problemaDasDatas(entrada, saida, regras, hoje());
+      const problema = problemaDasDatas(entrada, saida, regras, hoje()) ?? (await fechadoNoPeriodo(entrada, saida));
       if (problema) return { ok: false, erro: problema };
       const [quartos, reservas] = await Promise.all([quartosAtivos(), reservasNoPeriodo(entrada, saida)]);
       if (quartos.length === 0) return { ok: false, erro: "Nenhum quarto cadastrado. Use chamar_atendente." };
@@ -153,7 +163,7 @@ export function operacoesDeReserva(ctx: ContextoConversa, regras: RegrasHospedag
       if (faltaNome(ctx.config, nome_cliente)) {
         return { ok: false, erro: "Pergunte o nome do cliente e chame reservar_quarto de novo com nome_cliente." };
       }
-      const problema = problemaDasDatas(entrada, saida, regras, hoje());
+      const problema = problemaDasDatas(entrada, saida, regras, hoje()) ?? (await fechadoNoPeriodo(entrada, saida));
       if (problema) return { ok: false, erro: problema };
       const quarto = (await quartosAtivos()).find((q) => q.id === quarto_id);
       if (!quarto) return { ok: false, erro: "Tipo de quarto não encontrado. Use listar_quartos." };
@@ -254,7 +264,7 @@ export function operacoesDeReserva(ctx: ContextoConversa, regras: RegrasHospedag
       }
       const bloqueio = bloqueioDeAlteracao(ctx.config, "remarcar", inicioDaEstadia(atual.entrada, regras.checkin, ctx.fuso));
       if (bloqueio) return { ok: false, erro: bloqueio };
-      const problema = problemaDasDatas(entrada, saida, regras, hoje());
+      const problema = problemaDasDatas(entrada, saida, regras, hoje()) ?? (await fechadoNoPeriodo(entrada, saida));
       if (problema) return { ok: false, erro: problema };
       const quarto = (await quartosAtivos()).find((q) => q.id === (quarto_id ?? atual.quarto_id));
       if (!quarto) return { ok: false, erro: "Tipo de quarto não encontrado. Use listar_quartos." };

@@ -78,7 +78,11 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   por dia (`mesa_horarios`, inícios de `intervalo` em `intervalo` até o `fim` inclusive). A reserva segura a mesa por `config_ia.mesa_duracao_min`;
   `criar_reserva_mesa` (FOR UPDATE nas mesas da empresa) escolhe a menor mesa livre que cabe o grupo e nunca passa da quantidade.
   Sem sinal: tolerância (`mesa_tolerancia_min`) no prompt e no lembrete, "Não veio" no painel. Grupo acima de `mesa_grupo_max` a IA não
-  reserva (`grupo_grande` → chamar_atendente); o painel pode. Bloqueio sem profissional = restaurante fechado. Ferramentas só se há mesa ativa.
+  reserva (`grupo_grande` → chamar_atendente); o painel pode. Bloqueio sem profissional ('tudo' ou 'mesas') = restaurante fechado. Ferramentas só se há mesa ativa.
+- **Fechamento por área** (migração 0015, `src/lib/fechamentos.ts`): `bloqueios.area` = tudo/agenda/quartos/mesas; folga de profissional é
+  sempre 'agenda' (gatilho). Quartos fechados entram em `reserva_noites_lotadas` (trava) e o código avisa "fechado" antes; mesas pelo `mesa_impedimento`.
+  Telas Quartos e Mesas programam dias inteiros (`Fechamentos.tsx`); "Todos" em Profissionais escolhe a área.
+- **Chave de idempotência** (`src/lib/atendimento/chave.ts`): se cair num registro cancelado, deriva outra chave (cancelar e pedir igual de novo).
 - **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`).
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 

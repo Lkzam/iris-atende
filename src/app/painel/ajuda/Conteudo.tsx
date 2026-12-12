@@ -430,7 +430,7 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         dicas: [
           "Marque em “Serviços que faz” os serviços de cada pessoa. Quem não tem o serviço marcado nunca aparece para ele.",
           "Expediente no formato 09:00-12:00, 13:00-18:00. Dia vazio = folga.",
-          "Em “Folgas, feriados e bloqueios” você fecha um período para uma pessoa ou para todos.",
+          "Em “Folgas, feriados e bloqueios” você fecha um período para uma pessoa ou para todos. Em “Todos”, escolha se fecha tudo (agenda, quartos e mesas) ou só uma parte.",
         ],
       },
       {
@@ -474,6 +474,7 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
           "Cadastre o tipo, não cada quarto: “Quarto casal”, quantidade 4. A IA reserva até 4 na mesma noite.",
           "A descrição é o que a IA conta ao cliente: cama, ar-condicionado, vista, café da manhã.",
           "Desmarque “Ativo” para tirar um tipo de quarto das ofertas sem apagar as reservas dele.",
+          "Recesso ou reforma: em “Dias em que a pousada fecha” você fecha só a pousada; o restaurante e a agenda continuam abertos.",
         ],
       },
       {
@@ -483,6 +484,7 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         serve: "A ocupação de cada noite (ex.: 3/4 = 3 de 4 quartos ocupados), a lista das próximas reservas e o formulário de reserva manual.",
         dicas: [
           "Reserva que chegou por telefone, balcão, Booking ou Airbnb: cadastre aqui para a IA não vender a mesma vaga.",
+          "Use “Ir para” para abrir direto uma data, sem clicar em “Próximo” várias vezes. Dia fechado aparece riscado.",
           "Com sinal ligado, confira o Pix no banco e clique em “Sinal recebido”.",
           "Depois da estadia, marque “Concluída” ou “Não veio”.",
         ],
@@ -499,7 +501,8 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         serve: "Os tamanhos de mesa e quantas você tem de cada, os horários em que aceita reserva em cada dia da semana e as regras: tempo de mesa, tolerância de atraso e tamanho máximo de grupo.",
         dicas: [
           "Cadastre o tamanho, não cada mesa: “Mesa para 4”, quantidade 5. A IA reserva até 5 no mesmo horário.",
-          "Horários no formato 12:00-14:30, 19:00-22:00: é o primeiro e o último horário em que alguém pode chegar.",
+          "Escolha o primeiro e o último horário em que alguém pode chegar; use o 2º turno se abre no almoço e no jantar. Dia sem horário = fechado.",
+          "Feriado ou evento: em “Dias em que o restaurante fecha” você fecha só o restaurante; a pousada continua aceitando reserva.",
           "Separe algumas mesas para quem chega sem reserva: cadastre só as que podem ser reservadas.",
         ],
       },
@@ -510,6 +513,7 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         serve: "O dia escolhido com a ocupação de cada tamanho de mesa por horário (ex.: 2/5 = 2 de 5 mesas ocupadas), a lista de reservas e o formulário de reserva manual.",
         dicas: [
           "Reserva que chegou por telefone ou no balcão: cadastre aqui para a IA não oferecer a mesma mesa.",
+          "Use “Ir para” para abrir direto um dia, sem clicar em “Próximo” várias vezes.",
           "Grupo grande que a equipe combinou também entra aqui: no painel não há limite de grupo.",
           "Depois do horário, marque “Veio” ou “Não veio” para acompanhar quem falta.",
         ],
@@ -825,8 +829,8 @@ export function ConteudoAjuda() {
                 livre às 21h.
               </li>
               <li>
-                Os horários vão de 30 em 30 minutos (ou 15 / 60) dentro das faixas que você colocou para cada dia. Feriado fechado: use um
-                bloqueio para “todos” em Profissionais e horários.
+                Os horários vão de 30 em 30 minutos (ou 15 / 60) dentro das faixas que você colocou para cada dia. Feriado fechado: use “Dias
+                em que o restaurante fecha” na tela Mesas.
               </li>
               <li>
                 Não tem sinal: a IA avisa a <strong>tolerância de atraso</strong> (padrão 15 minutos) e manda lembrete antes do horário.

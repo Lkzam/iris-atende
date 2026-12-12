@@ -3,8 +3,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
-import { lerFaixas } from "@/lib/mesas/regras";
+import { opcoesDeHora, TURNOS, turnosDoFormulario } from "@/lib/horarios/turnos";
 import { regrasDeMesa } from "@/lib/mesas/config";
+import { Fechamentos } from "../Fechamentos";
 import { BotaoEnviar } from "../BotaoEnviar";
 
 const DIAS = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
@@ -46,8 +47,10 @@ async function salvar(form: FormData) {
 async function salvarHorarios(form: FormData) {
   "use server";
   const s = await exigirEmpresa();
-  const linhas = [1, 2, 3, 4, 5, 6, 7].flatMap((dia) =>
-    lerFaixas(String(form.get(`dia_${dia}`) ?? "")).map((f) => ({ empresa_id: s.empresaId, dia_semana: dia, inicio: f.inicio, fim: f.fim })),
+  const { porDia, diasComErro } = turnosDoFormulario(form);
+  if (diasComErro.length) redirect(`/painel/mesas?aviso=horario_invalido&dias=${diasComErro.join(",")}`);
+  const linhas = [...porDia].flatMap(([dia, faixas]) =>
+    faixas.map((f) => ({ empresa_id: s.empresaId, dia_semana: dia, inicio: f.inicio, fim: f.fim })),
   );
   const sb = await supabaseUsuario();
   const { error: e1 } = await sb.from("mesa_horarios").delete().eq("empresa_id", s.empresaId);
@@ -82,14 +85,14 @@ const AVISOS: Record<string, string> = {
   salvo: "Mesa salva.",
   horarios: "Horários de reserva salvos.",
   regras: "Regras das reservas salvas.",
+  fechamento: "Dias fechados. A IA não aceita reserva de mesa nesses dias.",
+  fechamento_removido: "Fechamento removido. Os dias voltaram a aceitar reserva.",
 };
 
-const texto = (faixas: { inicio: string; fim: string }[]) => faixas.map((f) => `${f.inicio.slice(0, 5)}-${f.fim.slice(0, 5)}`).join(", ");
-
-export default async function Mesas({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+export default async function Mesas({ searchParams }: { searchParams: Promise<{ aviso?: string; dias?: string }> }) {
   const s = await exigirEmpresa();
   const sb = await supabaseUsuario();
-  const { aviso } = await searchParams;
+  const { aviso, dias } = await searchParams;
   const [{ data: mesas }, { data: horarios }, { data: cfg }] = await Promise.all([
     sb.from("mesas").select("*").eq("empresa_id", s.empresaId).order("lugares"),
     sb.from("mesa_horarios").select("dia_semana, inicio, fim").eq("empresa_id", s.empresaId).order("inicio"),
@@ -100,6 +103,12 @@ export default async function Mesas({ searchParams }: { searchParams: Promise<{ 
   const lugares = ativas.reduce((n, m) => n + m.lugares * m.quantidade, 0);
   const mesasTotal = ativas.reduce((n, m) => n + m.quantidade, 0);
   const semHorario = (horarios ?? []).length === 0;
+  const hhmm = (t: string) => t.slice(0, 5);
+  const opcoes = opcoesDeHora((horarios ?? []).flatMap((h) => [hhmm(h.inicio), hhmm(h.fim)]));
+  const diasComErro = (dias ?? "")
+    .split(",")
+    .map(Number)
+    .filter((d) => d >= 1 && d <= 7);
 
   return (
     <>
@@ -111,6 +120,13 @@ export default async function Mesas({ searchParams }: { searchParams: Promise<{ 
         </p>
       </div>
       {aviso && AVISOS[aviso] && <div className="aviso ok">{AVISOS[aviso]}</div>}
+      {aviso === "fechamento_datas" && <div className="aviso erro">O último dia precisa ser igual ou depois do primeiro.</div>}
+      {aviso === "horario_invalido" && (
+        <div className="aviso erro">
+          Horários não salvos: confira {diasComErro.map((d) => DIAS[d]).join(", ") || "os dias"}. Cada turno precisa de início e fim, o fim
+          depois do início, e os dois turnos do dia não podem se cruzar.
+        </div>
+      )}
       {semHorario && ativas.length > 0 && (
         <div className="aviso">Falta preencher os horários de reserva abaixo: sem eles a IA não tem horário para oferecer.</div>
       )}
@@ -178,25 +194,47 @@ export default async function Mesas({ searchParams }: { searchParams: Promise<{ 
       <section className="cartao">
         <h2>Horários em que aceita reserva</h2>
         <p className="sutil">
-          Coloque o <strong>primeiro e o último horário</strong> em que alguém pode chegar com reserva, no formato{" "}
-          <code>12:00-14:30, 19:00-22:00</code>. Dia vazio = não aceita reserva. Para fechar um feriado, use “Folgas, feriados e bloqueios”
-          em <Link href="/painel/profissionais">Profissionais e horários</Link> marcando “todos”.
+          Escolha o <strong>primeiro e o último horário</strong> em que alguém pode chegar com reserva. Use o 2º turno se o restaurante
+          abre duas vezes no dia (almoço e jantar). Dia sem horário = não aceita reserva. Para fechar um feriado ou outra data, use “Dias em que o
+          restaurante fecha”, mais abaixo.
         </p>
         <form action={salvarHorarios}>
-          <div className="horarios-semana">
-            {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
-              <div key={dia} className="linha-form">
-                <label htmlFor={`dia_${dia}`} style={{ width: 90, margin: 0 }}>
-                  {DIAS[dia]}
-                </label>
-                <input
-                  id={`dia_${dia}`}
-                  name={`dia_${dia}`}
-                  defaultValue={texto((horarios ?? []).filter((h) => h.dia_semana === dia))}
-                  placeholder="fechado"
-                />
-              </div>
-            ))}
+          <div className="turnos-semana">
+            <span />
+            <span className="sutil">1º turno</span>
+            <span className="sutil">2º turno (opcional)</span>
+            {[1, 2, 3, 4, 5, 6, 7].map((dia) => {
+              const faixas = (horarios ?? []).filter((h) => h.dia_semana === dia);
+              return (
+                <div key={dia} className={`turnos-dia${diasComErro.includes(dia) ? " com-erro" : ""}`}>
+                  <strong>{DIAS[dia]}</strong>
+                  {Array.from({ length: TURNOS }, (_, t) => (
+                    <div key={t} className="turno">
+                      {(["de", "ate"] as const).map((campo) => [
+                        campo === "ate" && (
+                          <span key="ate" className="sutil">
+                            até
+                          </span>
+                        ),
+                        <select
+                          key={campo}
+                          name={`dia_${dia}_${t}_${campo}`}
+                          aria-label={`${DIAS[dia]}, ${t + 1}º turno, ${campo === "de" ? "das" : "até"}`}
+                          defaultValue={faixas[t] ? hhmm(campo === "de" ? faixas[t].inicio : faixas[t].fim) : ""}
+                        >
+                          <option value="">{campo === "de" ? (t === 0 ? "fechado" : "—") : "—"}</option>
+                          {opcoes.map((h) => (
+                            <option key={h} value={h}>
+                              {h}
+                            </option>
+                          ))}
+                        </select>,
+                      ])}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
           </div>
           <div style={{ marginTop: 12 }}>
             <BotaoEnviar pendente="Salvando...">Salvar horários</BotaoEnviar>
@@ -239,6 +277,8 @@ export default async function Mesas({ searchParams }: { searchParams: Promise<{ 
           </div>
         </form>
       </section>
+
+      <Fechamentos area="mesas" />
     </>
   );
 }

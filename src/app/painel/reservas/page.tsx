@@ -8,6 +8,9 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sha256 } from "@/lib/cripto";
 import { centavosEmReais, dataCurta, noitesEntre, ocupacaoPorDia, valoresDaReserva } from "@/lib/reservas/regras";
 import { sincronizarReserva } from "@/lib/reservas/google";
+import { fechamentosDaPousada } from "@/lib/reservas/fechamento";
+import { noitesFechadas } from "@/lib/fechamentos";
+import { IrParaData } from "../IrParaData";
 import { BotaoEnviar } from "../BotaoEnviar";
 
 const DIAS_NA_GRADE = 21;
@@ -98,6 +101,10 @@ async function reservaManual(form: FormData) {
     clienteId = cliente.id;
     if (d.nome && !cliente.nome) await admin.from("clientes").update({ nome: d.nome }).eq("id", cliente.id).eq("empresa_id", s.empresaId);
   }
+  const { data: emp } = await sb.from("empresas").select("fuso").eq("id", s.empresaId).single();
+  const fusoEmpresa = emp?.fuso ?? "America/Sao_Paulo";
+  const fechadas = noitesFechadas(await fechamentosDaPousada(sb, s.empresaId, d.entrada, d.saida, fusoEmpresa), d.entrada, d.saida, fusoEmpresa);
+  if (fechadas.length) redirect(`/painel/reservas?aviso=fechado&noites=${fechadas.join(",")}`);
   const { total } = valoresDaReserva(quarto.diaria_centavos, noitesEntre(d.entrada, d.saida), 0);
   const { data, error } = await admin.rpc("criar_reserva", {
     p_empresa: s.empresaId,
@@ -142,7 +149,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   const dias = Array.from({ length: DIAS_NA_GRADE }, (_, i) => DateTime.fromISO(inicioGrade).plus({ days: i }).toISODate()!);
   const fimGrade = DateTime.fromISO(inicioGrade).plus({ days: DIAS_NA_GRADE }).toISODate()!;
 
-  const [{ data: quartos }, { data: naGrade }, { data: proximas }] = await Promise.all([
+  const [{ data: quartos }, { data: naGrade }, { data: proximas }, fechamentos] = await Promise.all([
     sb.from("quartos").select("id, nome, quantidade, diaria_centavos, ativo").eq("empresa_id", s.empresaId).order("criado_em"),
     sb
       .from("reservas")
@@ -160,7 +167,9 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
       .gte("saida", DateTime.fromISO(hoje).minus({ days: 3 }).toISODate()!)
       .order("entrada")
       .limit(200),
+    fechamentosDaPousada(sb, s.empresaId, inicioGrade, fimGrade, fuso),
   ]);
+  const diasFechados = new Set(noitesFechadas(fechamentos, inicioGrade, fimGrade, fuso));
   const ativos = (quartos ?? []).filter((q) => q.ativo);
   const ocupacao = ocupacaoPorDia(ativos, naGrade ?? [], dias);
   const lista = proximas ?? [];
@@ -173,6 +182,10 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
     datas: { classe: "erro", texto: "A saída precisa ser depois da entrada." },
     invalido: { classe: "erro", texto: "Não deu para reservar: confira o quarto e o número de hóspedes." },
     lotado: { classe: "erro", texto: `Lotado nas noites ${(noites ?? "").split(",").filter(Boolean).map(dataCurta).join(", ")}.` },
+    fechado: {
+      classe: "erro",
+      texto: `A pousada está fechada nas noites ${(noites ?? "").split(",").filter(Boolean).map(dataCurta).join(", ")}. Para abrir, remova o fechamento em Quartos.`,
+    },
   };
   const msg = aviso ? avisos[aviso] : undefined;
 
@@ -216,6 +229,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
             </a>
             <a href={`?de=${fimGrade}`}>Próximo →</a>
           </nav>
+          <IrParaData parametro="de" valor={inicioGrade} />
         </div>
         <div className="grade-ocupacao" role="table" aria-label="Quartos ocupados por noite">
           <div role="row" className="go-linha">
@@ -239,6 +253,13 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
               </span>
               {dias.map((d) => {
                 const ocupados = ocupacao.get(q.id)?.get(d) ?? 0;
+                if (diasFechados.has(d)) {
+                  return (
+                    <span role="cell" key={d} className="go-celula fechado" title={`${dataCurta(d)}: pousada fechada`}>
+                      fechado
+                    </span>
+                  );
+                }
                 const nivel = ocupados === 0 ? "livre" : ocupados >= q.quantidade ? "lotado" : "parcial";
                 return (
                   <span role="cell" key={d} className={`go-celula ${nivel}`} title={`${q.nome} · ${dataCurta(d)}: ${ocupados} de ${q.quantidade} ocupados`}>
@@ -250,8 +271,9 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
           ))}
         </div>
         <p className="sutil legenda-ocupacao">
-          <span className="mini-cel livre" /> livre <span className="mini-cel parcial" /> com vaga <span className="mini-cel lotado" /> lotado ·
-          cada coluna é uma noite (quem sai no dia não ocupa a noite)
+          <span className="mini-cel livre" /> livre <span className="mini-cel parcial" /> com vaga <span className="mini-cel lotado" /> lotado{" "}
+          <span className="mini-cel fechado" /> fechado ·
+          cada coluna é uma noite (quem sai no dia não ocupa a noite) · sábado e domingo ficam em cinza só para facilitar a leitura
         </p>
       </section>
 

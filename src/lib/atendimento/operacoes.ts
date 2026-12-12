@@ -6,6 +6,7 @@ import { contaGoogleDaEmpresa } from "@/lib/google/conta";
 import { ocupadosManuais } from "@/lib/google/calendario";
 import { sha256 } from "@/lib/cripto";
 import { criarComChave } from "./chave";
+import { areasQueFecham } from "@/lib/fechamentos";
 import {
   dataLocalIso,
   diasAPartirDe,
@@ -93,7 +94,12 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
         .eq("status", "confirmado")
         .in("profissional_id", ids)
         .overlaps("periodo", faixa),
-      sb.from("bloqueios").select("profissional_id, periodo").eq("empresa_id", empresa).overlaps("periodo", faixa),
+      sb
+        .from("bloqueios")
+        .select("profissional_id, periodo")
+        .eq("empresa_id", empresa)
+        .in("area", areasQueFecham("agenda"))
+        .overlaps("periodo", faixa),
     ]);
     for (const r of [expedientes, agendamentos, bloqueios]) if (r.error) throw r.error;
 

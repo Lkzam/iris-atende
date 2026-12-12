@@ -5,6 +5,7 @@ import { z } from "zod";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { centavosEmReais } from "@/lib/reservas/regras";
 import { regrasDeHospedagem } from "@/lib/reservas/config";
+import { Fechamentos } from "../Fechamentos";
 import { BotaoEnviar } from "../BotaoEnviar";
 
 function centavos(preco: string): number {
@@ -89,6 +90,9 @@ async function salvarRegras(form: FormData) {
 }
 
 const AVISOS: Record<string, { classe: string; texto: string }> = {
+  fechamento: { classe: "ok", texto: "Dias fechados. A IA não aceita reserva de quarto nesses dias." },
+  fechamento_removido: { classe: "ok", texto: "Fechamento removido. Os dias voltaram a aceitar reserva." },
+  fechamento_datas: { classe: "erro", texto: "O último dia precisa ser igual ou depois do primeiro." },
   salvo: { classe: "ok", texto: "Quarto salvo." },
   regras: { classe: "ok", texto: "Regras da hospedagem salvas." },
   noites: { classe: "erro", texto: "O máximo de noites precisa ser igual ou maior que o mínimo." },
@@ -248,6 +252,8 @@ export default async function Quartos({ searchParams }: { searchParams: Promise<
           </div>
         </form>
       </section>
+
+      <Fechamentos area="quartos" />
     </>
   );
 }

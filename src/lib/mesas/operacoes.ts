@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sha256 } from "@/lib/cripto";
 import { criarComChave } from "@/lib/atendimento/chave";
+import { areasQueFecham } from "@/lib/fechamentos";
 import type { ContextoConversa, Operacoes, ResultadoFerramenta } from "@/lib/agente/tipos";
 import { avisarEmpresa, type TipoAviso } from "@/lib/atendimento/avisos";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
@@ -42,7 +43,13 @@ export function operacoesDeMesa(
     const [horarios, reservas, fechados] = await Promise.all([
       sb.from("mesa_horarios").select("dia_semana, inicio, fim").eq("empresa_id", empresa),
       sb.from("reservas_mesa").select("mesa_id, periodo").eq("empresa_id", empresa).eq("status", "confirmada").overlaps("periodo", faixa),
-      sb.from("bloqueios").select("periodo").eq("empresa_id", empresa).is("profissional_id", null).overlaps("periodo", faixa),
+      sb
+        .from("bloqueios")
+        .select("periodo")
+        .eq("empresa_id", empresa)
+        .is("profissional_id", null)
+        .in("area", areasQueFecham("mesas"))
+        .overlaps("periodo", faixa),
     ]);
     if (horarios.error) throw horarios.error;
     if (reservas.error) throw reservas.error;

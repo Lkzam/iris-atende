@@ -541,6 +541,7 @@ pre.json {
 .go-celula.livre, .mini-cel.livre { background: var(--rebaixo); color: var(--texto-2); }
 .go-celula.parcial, .mini-cel.parcial { background: var(--alerta-suave); color: var(--alerta); }
 .go-celula.lotado, .mini-cel.lotado { background: var(--perigo-suave); color: var(--perigo); }
+.go-celula.fechado, .mini-cel.fechado { background: repeating-linear-gradient(135deg, var(--rebaixo) 0 6px, transparent 6px 12px); color: var(--texto-2); font-size: 0.75em; }
 .legenda-ocupacao { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .mini-cel { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: middle; }
 .lista-quartos { display: grid; gap: 12px; }
@@ -553,3 +554,17 @@ tr.apagada td { color: var(--texto-2); }
 /* Mesas: horários de reserva por dia da semana */
 .horarios-semana { display: grid; gap: 8px; max-width: 520px; }
 .horarios-semana input { flex: 1; }
+.turnos-semana { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; align-items: center; max-width: 680px; }
+.turnos-dia { display: contents; }
+.turnos-dia strong { font-weight: 600; }
+.turnos-dia.com-erro strong { color: var(--perigo, #b42318); }
+.turno { display: flex; align-items: center; gap: 6px; }
+.turno select { flex: 1; min-width: 0; }
+
+@media (max-width: 560px) {
+  .turnos-semana { grid-template-columns: 1fr; }
+  .turnos-semana > span { display: none; }
+  .turnos-dia strong { margin-top: 6px; }
+}
+.ir-para-data { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
+.ir-para-data input { width: auto; }

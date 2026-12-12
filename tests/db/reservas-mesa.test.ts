@@ -204,3 +204,31 @@ describe("lembrete antes da reserva", () => {
     expect(await fila()).toContain(r.reserva!.id);
   });
 });
+
+describe("fechamento por área", () => {
+  const fechar = (area: string, dia: string) =>
+    db.query(
+      `insert into bloqueios (empresa_id, profissional_id, periodo, area) values ($1, null, tstzrange(($2::date)::timestamp at time zone 'America/Sao_Paulo', ($2::date + 1)::timestamp at time zone 'America/Sao_Paulo'), $3)`,
+      [a.empresa, dia, area],
+    );
+
+  it("pousada em recesso não fecha o restaurante; fechar as mesas fecha", async () => {
+    await fechar("quartos", "2027-07-20");
+    expect((await reservar(a, "2027-07-20T20:00:00-03:00", 2, "area-q")).resultado).toBe("criado");
+    await fechar("mesas", "2027-07-21");
+    const r = await reservar(a, "2027-07-21T20:00:00-03:00", 2, "area-m");
+    expect(r.resultado).toBe("invalido");
+    expect(r.motivo).toContain("fechado");
+    await fechar("agenda", "2027-07-22");
+    expect((await reservar(a, "2027-07-22T20:00:00-03:00", 2, "area-a")).resultado).toBe("criado");
+  });
+
+  it("folga de profissional vira sempre 'agenda' e não fecha o restaurante", async () => {
+    const { rows } = await db.query<{ area: string }>(
+      "insert into bloqueios (empresa_id, profissional_id, periodo, area) values ($1, $2, '[2027-08-01 00:00-03, 2027-08-02 00:00-03)', 'mesas') returning area",
+      [a.empresa, a.profissional],
+    );
+    expect(rows[0].area).toBe("agenda");
+    expect((await reservar(a, "2027-08-01T20:00:00-03:00", 2, "area-prof")).resultado).toBe("criado");
+  });
+});

@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { lerPeriodo, periodoTexto } from "@/lib/atendimento/formatos";
 import { formatarDataHora } from "@/lib/agenda/disponibilidade";
+import { AREAS, lerArea, nomeDaArea } from "@/lib/fechamentos";
 
 const DIAS = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const FAIXA = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
@@ -81,6 +82,7 @@ async function adicionarBloqueio(form: FormData) {
   await sb.from("bloqueios").insert({
     empresa_id: s.empresaId,
     profissional_id: prof || null,
+    area: prof ? "agenda" : lerArea(form.get("area")), // folga de uma pessoa só mexe na agenda
     periodo: periodoTexto(inicio.toJSDate(), fim.toJSDate()),
     motivo: String(form.get("motivo") ?? "").trim() || null,
   });
@@ -105,7 +107,7 @@ export default async function Profissionais() {
     sb.from("horarios_trabalho").select("*").eq("empresa_id", s.empresaId).order("inicio"),
     sb
       .from("bloqueios")
-      .select("id, profissional_id, periodo, motivo")
+      .select("id, profissional_id, periodo, motivo, area")
       .eq("empresa_id", s.empresaId)
       .overlaps("periodo", `[${new Date().toISOString()},infinity)`),
     sb.from("empresas").select("fuso").eq("id", s.empresaId).single(),
@@ -188,6 +190,10 @@ export default async function Profissionais() {
 
       <section className="cartao">
         <h2>Folgas, feriados e bloqueios</h2>
+        <p className="sutil">
+          Folga de uma pessoa só tira os horários dela da agenda. Em “Todos”, escolha o que fecha: tudo (agenda, quartos e mesas) ou só uma
+          parte, por exemplo a pousada em recesso com o restaurante aberto.
+        </p>
         <table>
           <tbody>
             {(bloqueios.data ?? []).map((b) => {
@@ -198,7 +204,7 @@ export default async function Profissionais() {
                   <td>
                     {formatarDataHora(inicio, fuso)} até {formatarDataHora(fim, fuso)}
                   </td>
-                  <td>{prof ? prof.nome : "Todos"}</td>
+                  <td>{prof ? prof.nome : `Todos · ${nomeDaArea(b.area as string)}`}</td>
                   <td>{b.motivo}</td>
                   <td>
                     <form action={removerBloqueio}>
@@ -230,6 +236,16 @@ export default async function Profissionais() {
                 {(profs.data ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>Se for “Todos”, fecha</label>
+              <select name="area" defaultValue="tudo">
+                {AREAS.map((a) => (
+                  <option key={a.valor} value={a.valor}>
+                    {a.nome}
                   </option>
                 ))}
               </select>

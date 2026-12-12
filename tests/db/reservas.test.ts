@@ -250,3 +250,33 @@ describe("cancelar e pedir de novo a mesma reserva na mesma conversa", () => {
     expect([primeira.reserva!.id, segunda.reserva!.id]).not.toContain(terceira.reserva!.id);
   });
 });
+
+describe("pousada fechada (fechamento por área)", () => {
+  const fechar = (c: Cenario, area: string, de: string, ate: string) =>
+    db.query(
+      `insert into bloqueios (empresa_id, profissional_id, periodo, area) values ($1, null, tstzrange(($2::date)::timestamp at time zone 'America/Sao_Paulo', ($3::date)::timestamp at time zone 'America/Sao_Paulo'), $4)`,
+      [c.empresa, de, ate, area],
+    );
+
+  it("não reserva noite fechada; quem sai no dia fechado passa", async () => {
+    await fechar(a, "quartos", "2029-05-10", "2029-05-12"); // fecha as noites 10 e 11
+    const r = await reservar(a, casalA, "2029-05-09", "2029-05-11", "fech-1");
+    expect(r.resultado).toBe("lotado");
+    expect(r.noites).toEqual(["2029-05-10"]);
+    expect((await reservar(a, casalA, "2029-05-08", "2029-05-10", "fech-2")).resultado).toBe("criado");
+    expect((await reservar(a, casalA, "2029-05-12", "2029-05-13", "fech-3")).resultado).toBe("criado");
+  });
+
+  it("fechar só as mesas ou só a agenda não fecha os quartos; 'tudo' fecha", async () => {
+    await fechar(a, "mesas", "2029-06-01", "2029-06-02");
+    await fechar(a, "agenda", "2029-06-02", "2029-06-03");
+    expect((await reservar(a, casalA, "2029-06-01", "2029-06-03", "fech-4")).resultado).toBe("criado");
+    await fechar(a, "tudo", "2029-06-05", "2029-06-06");
+    expect((await reservar(a, casalA, "2029-06-04", "2029-06-06", "fech-5")).noites).toEqual(["2029-06-05"]);
+  });
+
+  it("fechamento de uma empresa não fecha a outra", async () => {
+    await fechar(a, "tudo", "2029-07-01", "2029-07-02");
+    expect((await reservar(b, casalB, "2029-07-01", "2029-07-02", "fech-6")).resultado).toBe("criado");
+  });
+});

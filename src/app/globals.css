@@ -549,3 +549,7 @@ pre.json {
 .tabela-rolavel { overflow-x: auto; }
 tr.apagada td { color: var(--texto-2); }
 .subtitulo-ajuda { margin: 22px 0 4px; font-size: 1.02rem; }
+
+/* Mesas: horários de reserva por dia da semana */
+.horarios-semana { display: grid; gap: 8px; max-width: 520px; }
+.horarios-semana input { flex: 1; }

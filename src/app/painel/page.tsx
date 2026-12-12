@@ -12,7 +12,7 @@ export default async function Inicio() {
   const sb = await supabaseUsuario();
   const agora = new Date().toISOString();
 
-  const [empresa, canais, servicos, config, agendamentos, avisos, google, quartos] = await Promise.all([
+  const [empresa, canais, servicos, config, agendamentos, avisos, google, quartos, mesas] = await Promise.all([
     sb.from("empresas").select("fuso, telefone_aviso, nicho").eq("id", s.empresaId).single(),
     sb.from("canais").select("status").eq("empresa_id", s.empresaId).eq("tipo", "evolution"),
     sb.from("servicos").select("id", { count: "exact", head: true }).eq("empresa_id", s.empresaId).eq("ativo", true),
@@ -27,8 +27,10 @@ export default async function Inicio() {
     sb.from("notificacoes").select("id, tipo, erro, criado_em").eq("empresa_id", s.empresaId).eq("status", "erro").order("criado_em", { ascending: false }).limit(5),
     supabaseAdmin().from("integracoes_google").select("email").eq("empresa_id", s.empresaId).maybeSingle(),
     sb.from("quartos").select("id", { count: "exact", head: true }).eq("empresa_id", s.empresaId).eq("ativo", true),
+    sb.from("mesas").select("id", { count: "exact", head: true }).eq("empresa_id", s.empresaId).eq("ativo", true),
   ]);
   const pousada = empresa.data?.nicho === "pousada";
+  const restaurante = empresa.data?.nicho === "restaurante";
 
   const fuso = empresa.data?.fuso ?? "America/Sao_Paulo";
   const whatsapp = (canais.data ?? []).some((c) => c.status === "conectado");
@@ -37,6 +39,8 @@ export default async function Inicio() {
     { feito: Boolean(google.data), texto: "Conectar o Google Agenda (opcional, recomendado)", link: "/painel/conexoes" },
     pousada
       ? { feito: (quartos.count ?? 0) > 0, texto: "Conferir os quartos, diárias e regras de check-in", link: "/painel/quartos" }
+      : restaurante
+      ? { feito: (mesas.count ?? 0) > 0, texto: "Conferir as mesas e os horários de reserva", link: "/painel/mesas" }
       : { feito: (servicos.count ?? 0) > 0, texto: "Cadastrar serviços e preços", link: "/painel/servicos" },
     { feito: Boolean(empresa.data?.telefone_aviso), texto: "Informar o WhatsApp que recebe os avisos", link: "/painel/empresa" },
     { feito: Boolean(config.data?.ia_ativa), texto: "Testar e ligar a IA", link: "/painel/ia" },

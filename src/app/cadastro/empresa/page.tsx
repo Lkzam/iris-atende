@@ -9,11 +9,11 @@ async function cadastrarEmpresa(form: FormData) {
   const dados = z
     .object({
       nome: z.string().trim().min(2).max(120),
-      nicho: z.enum(["salao", "clinica_odontologica", "pousada", "outro"]),
+      nicho: z.enum(["salao", "clinica_odontologica", "pousada", "restaurante", "outro"]),
       telefone_aviso: z.string().transform((t) => t.replace(/\D/g, "")).pipe(z.string().regex(/^\d{10,15}$/)),
       profissional: z.string().trim().max(80),
     })
-    .refine((d) => d.nicho === "pousada" || d.profissional.length > 0, { path: ["profissional"] })
+    .refine((d) => d.nicho === "pousada" || d.nicho === "restaurante" || d.profissional.length > 0, { path: ["profissional"] })
     .parse(Object.fromEntries(form));
 
   const sb = await supabaseUsuario();
@@ -26,6 +26,13 @@ async function cadastrarEmpresa(form: FormData) {
   // Aplica o template do nicho: serviços, primeiro profissional com expediente e textos da IA.
   const t = TEMPLATES[dados.nicho];
   if (t.quartos?.length) await sb.from("quartos").insert(t.quartos.map((q) => ({ ...q, empresa_id: empresaId })));
+  if (t.mesas?.length) await sb.from("mesas").insert(t.mesas.map((m) => ({ ...m, empresa_id: empresaId })));
+  if (t.horariosMesa) {
+    const h = t.horariosMesa;
+    await sb
+      .from("mesa_horarios")
+      .insert(h.dias.flatMap((dia) => h.faixas.map((f) => ({ empresa_id: empresaId, dia_semana: dia, inicio: f.inicio, fim: f.fim }))));
+  }
   const { data: servicos } = t.servicos.length
     ? await sb
         .from("servicos")
@@ -53,7 +60,7 @@ async function cadastrarEmpresa(form: FormData) {
     .from("config_ia")
     .update({ tom: t.tom, boas_vindas: t.boasVindas, faq: t.faq, regras: t.regras })
     .eq("empresa_id", empresaId);
-  redirect(t.quartos?.length ? "/painel/quartos" : "/painel");
+  redirect(t.quartos?.length ? "/painel/quartos" : t.mesas?.length ? "/painel/mesas" : "/painel");
 }
 
 export default async function CadastroEmpresa() {
@@ -72,11 +79,12 @@ export default async function CadastroEmpresa() {
             <option value="salao">Salão de beleza</option>
             <option value="clinica_odontologica">Clínica odontológica</option>
             <option value="pousada">Pousada / hospedagem</option>
+            <option value="restaurante">Restaurante (reserva de mesa)</option>
             <option value="outro">Outro</option>
           </select>
           <label htmlFor="profissional">Nome do primeiro profissional</label>
           <input id="profissional" name="profissional" placeholder="Maria" maxLength={80} />
-          <p className="sutil">Obrigatório para agendar horários. Pousada pode deixar em branco: as reservas são por quarto.</p>
+          <p className="sutil">Obrigatório para agendar horários. Pousada e restaurante podem deixar em branco: as reservas são por quarto ou por mesa.</p>
           <label htmlFor="telefone_aviso">WhatsApp que recebe os avisos de agendamento</label>
           <input id="telefone_aviso" name="telefone_aviso" required placeholder="55 11 99999-9999" inputMode="tel" />
           <p className="sutil">Com DDI e DDD. É para onde vai a mensagem &quot;FULANO marcado dia X às Y&quot;.</p>

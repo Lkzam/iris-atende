@@ -34,12 +34,14 @@ export default async function LayoutPainel({ children }: { children: React.React
     .not("desconectado_em", "is", null)
     .limit(1)
     .maybeSingle();
-  // Quartos/Reservas aparecem para pousadas e para quem já cadastrou quarto.
-  const [{ data: nicho }, { count: quartos }] = await Promise.all([
+  // Quartos/Reservas aparecem para pousadas e para quem já cadastrou quarto; Mesas, para restaurantes ou quem tem mesa.
+  const [{ data: nicho }, { count: quartos }, { count: mesas }] = await Promise.all([
     sb.from("empresas").select("nicho").eq("id", sessao.empresaId).single(),
     sb.from("quartos").select("id", { count: "exact", head: true }).eq("empresa_id", sessao.empresaId),
+    sb.from("mesas").select("id", { count: "exact", head: true }).eq("empresa_id", sessao.empresaId),
   ]);
   const hospedagem = nicho?.nicho === "pousada" || (quartos ?? 0) > 0;
+  const restaurante = nicho?.nicho === "restaurante" || (mesas ?? 0) > 0;
   const assinatura = await assinaturaDaEmpresa(sessao.empresaId);
   const bloqueada = assinatura?.situacao.estado === "bloqueada";
   const avisoAssinatura = assinatura && !bloqueada ? avisoDoPainel(assinatura.situacao) : null;
@@ -61,7 +63,7 @@ export default async function LayoutPainel({ children }: { children: React.React
           <Icone nome="equipe" />
           <span className="rotulo">Tela da equipe ↗</span>
         </Link>
-        <Menu alertas={total} dono={sessao.papel === "dono"} hospedagem={hospedagem} />
+        <Menu alertas={total} dono={sessao.papel === "dono"} hospedagem={hospedagem} restaurante={restaurante} />
         <div className="suporte-lateral">
           <span>Dúvidas, erros ou contato:</span>
           <a href={`mailto:${EMAIL_SUPORTE}`}>{EMAIL_SUPORTE}</a>

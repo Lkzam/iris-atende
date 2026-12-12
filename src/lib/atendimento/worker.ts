@@ -21,6 +21,7 @@ import { avisarEmpresa } from "./avisos";
 import { iaLiberadaParaEmpresa, marcarAvisoDeTeto, tetoDaEmpresa } from "@/lib/assinatura/servidor";
 import { mesDeBrasilia } from "@/lib/assinatura/teto";
 import { regrasDeHospedagem } from "@/lib/reservas/config";
+import { regrasDeMesa } from "@/lib/mesas/config";
 
 let anthropic: Anthropic | null = null;
 function clienteAnthropic() {
@@ -184,6 +185,13 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         .eq("empresa_id", conversa.empresa_id)
         .eq("ativo", true);
       const hospedagem = (quartosAtivos ?? 0) > 0 ? regrasDeHospedagem(cfg) : null;
+      // Reserva de mesa: só se a empresa tem mesas ativas cadastradas.
+      const { count: mesasAtivas } = await sb
+        .from("mesas")
+        .select("id", { count: "exact", head: true })
+        .eq("empresa_id", conversa.empresa_id)
+        .eq("ativo", true);
+      const mesas = (mesasAtivas ?? 0) > 0 ? regrasDeMesa(cfg) : null;
 
       const contexto: ContextoConversa = {
         empresaId: conversa.empresa_id,
@@ -198,6 +206,7 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         simulacao,
         atrasoMinutos: atrasoEmMinutos(primeiraPendente, new Date()),
         hospedagem,
+        mesas,
         config: {
           nomeAssistente: String(cfg.nome_assistente ?? "Iris"),
           tom: String(cfg.tom ?? ""),

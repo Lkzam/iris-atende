@@ -22,6 +22,7 @@ import { avisarEmpresa } from "./avisos";
 import { sincronizarAgendamento } from "./sincronizacao";
 import { bloqueioDeAlteracao as regraDeAlteracao, faltaNome, problemaPagamento } from "./regras";
 import { operacoesDeReserva } from "@/lib/reservas/operacoes";
+import { operacoesDeMesa } from "@/lib/mesas/operacoes";
 
 interface ProfissionalDoServico {
   id: string;
@@ -202,9 +203,12 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
   }
 
   const reservas = ctx.hospedagem ? operacoesDeReserva(ctx, ctx.hospedagem, sb) : {};
+  const opsMesa = ctx.mesas ? operacoesDeMesa(ctx, ctx.mesas, sb) : null;
+  const { confirmarReservaMesa, ...mesas } = opsMesa ?? { confirmarReservaMesa: null };
 
   return {
     ...reservas,
+    ...mesas,
     async listarServicos() {
       const { data, error } = await sb
         .from("servicos")
@@ -447,6 +451,10 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
         .eq("cliente_id", ctx.clienteId)
         .eq("id", agendamento_id)
         .maybeSingle();
+      if (!atual && confirmarReservaMesa) {
+        const mesa = await confirmarReservaMesa(agendamento_id); // o id pode ser de uma reserva de mesa
+        if (mesa) return mesa;
+      }
       if (!atual && ctx.hospedagem) return confirmarReserva(agendamento_id); // o id pode ser de uma reserva
       if (!atual || atual.status !== "confirmado") return { ok: false, erro: "Agendamento não encontrado para este cliente." };
       const quando = formatarDataHora(lerPeriodo(atual.periodo as string).inicio, ctx.fuso);

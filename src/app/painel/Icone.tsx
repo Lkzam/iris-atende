@@ -5,6 +5,7 @@ const CAMINHOS = {
   conversas: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   agenda: "M3 6h18v15H3z M3 10h18 M8 3v4 M16 3v4",
   quartos: "M3 19V6 M3 14h18v5 M21 14v-3a3 3 0 0 0-3-3h-7v6 M7 11.5h.01",
+  mesas: "M3 9h18 M5 9v11 M19 9v11 M8 4v5 M12 4v5 M16 4v5",
   reservas: "M3 6h18v15H3z M3 10h18 M8 3v4 M16 3v4 M8 15l2.5 2.5L16 13",
   relatorio: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2",
   servicos: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z M7.5 7.5h.01",

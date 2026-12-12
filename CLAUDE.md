@@ -73,7 +73,12 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   conta reservas por noite, `chave_idempotencia`): nunca passa da quantidade. Ferramentas da IA só entram se a empresa tem quarto ativo
   (`definicoesDaEmpresa`). Sinal opcional (`config_ia.reserva_sinal_pct`, exige chave Pix): reserva fica `aguardando_sinal` segurando o quarto;
   o dono marca "Sinal recebido" em `/painel/reservas`; vencido o prazo, `expirar_sinais` cancela na varredura. Google = evento de dia inteiro.
-  Fora por enquanto: preço por temporada/fim de semana, escolher número do quarto, lista de espera, restaurante.
+  Fora por enquanto: preço por temporada/fim de semana, escolher número do quarto, lista de espera.
+- **Reserva de mesa (restaurante)** (migração 0014, `src/lib/mesas/`): tipos de mesa por tamanho com quantidade (`mesas`), horários de reserva
+  por dia (`mesa_horarios`, inícios de `intervalo` em `intervalo` até o `fim` inclusive). A reserva segura a mesa por `config_ia.mesa_duracao_min`;
+  `criar_reserva_mesa` (FOR UPDATE nas mesas da empresa) escolhe a menor mesa livre que cabe o grupo e nunca passa da quantidade.
+  Sem sinal: tolerância (`mesa_tolerancia_min`) no prompt e no lembrete, "Não veio" no painel. Grupo acima de `mesa_grupo_max` a IA não
+  reserva (`grupo_grande` → chamar_atendente); o painel pode. Bloqueio sem profissional = restaurante fechado. Ferramentas só se há mesa ativa.
 - **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`).
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 

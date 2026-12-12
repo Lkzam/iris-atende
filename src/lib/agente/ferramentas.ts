@@ -115,7 +115,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   ferramenta(
     "confirmar_presenca",
     "Registra que o cliente confirmou que vem ao horário ou à reserva (ex.: respondeu \"confirmo\" ao lembrete). Use só quando ele confirmar claramente.",
-    { agendamento_id: texto("ID vindo de meus_agendamentos ou de minhas_reservas.") },
+    { agendamento_id: texto("ID vindo de meus_agendamentos, minhas_reservas ou minhas_reservas_mesa.") },
     z.object({ agendamento_id: uuid }),
     (ops, e) => ops.confirmarPresenca(e),
   ),
@@ -206,17 +206,77 @@ export const FERRAMENTAS_RESERVA: Ferramenta[] = [
   ),
 ];
 
+const semMesas = { ok: false, erro: "Esta empresa não faz reserva de mesa." } as const;
+
+/** Reservas de mesa (restaurante). Só vão para a IA quando a empresa tem mesas cadastradas. */
+export const FERRAMENTAS_MESA: Ferramenta[] = [
+  ferramenta(
+    "consultar_mesas",
+    "Horários com mesa livre num dia para um grupo (horário local da empresa). Traz também a tolerância de atraso e o tempo de mesa. Se o dia não tiver vaga, consulte outro dia.",
+    {
+      data: texto("Dia, AAAA-MM-DD."),
+      pessoas: { type: "integer", description: "Quantas pessoas, contando o cliente." },
+      a_partir_das: opcional("Só horários a partir desta hora, HH:MM (almoço = 11:00; jantar = 18:00), ou null para o dia todo."),
+    },
+    z.object({ data: dataLocal, pessoas: z.number().int().min(1).max(100), a_partir_das: horaLocal.nullable() }),
+    (ops, e) => ops.consultarMesas?.(e) ?? Promise.resolve(semMesas),
+  ),
+  ferramenta(
+    "reservar_mesa",
+    "Reserva a mesa depois que o cliente confirmou dia, hora e número de pessoas. A vaga é conferida de novo antes de reservar.",
+    {
+      inicio: texto("Horário da reserva no horário local da empresa, AAAA-MM-DDTHH:MM."),
+      pessoas: { type: "integer", description: "Quantas pessoas." },
+      nome_cliente: opcional("Nome que o cliente informou, se informou."),
+      observacao: opcional("Pedido especial do cliente (aniversário, cadeirinha de bebê, área externa), ou null."),
+    },
+    z.object({
+      inicio: dataHoraLocal,
+      pessoas: z.number().int().min(1).max(100),
+      nome_cliente: z.string().max(120).nullable(),
+      observacao: z.string().max(300).nullable(),
+    }),
+    (ops, e) => ops.reservarMesa?.(e) ?? Promise.resolve(semMesas),
+  ),
+  ferramenta(
+    "minhas_reservas_mesa",
+    "Lista as próximas reservas de mesa DESTE cliente (o da conversa). Use para remarcar, cancelar ou confirmar.",
+    {},
+    z.object({}),
+    (ops) => ops.minhasReservasMesa?.() ?? Promise.resolve(semMesas),
+  ),
+  ferramenta(
+    "remarcar_reserva_mesa",
+    "Muda o horário (e, se o cliente pedir, o número de pessoas) de uma reserva de mesa deste cliente, depois que ele confirmou.",
+    {
+      reserva_id: texto("ID vindo de minhas_reservas_mesa."),
+      novo_inicio: texto("Novo horário, AAAA-MM-DDTHH:MM."),
+      pessoas: { type: ["integer", "null"], description: "Novo número de pessoas, ou null para manter." },
+    },
+    z.object({ reserva_id: uuid, novo_inicio: dataHoraLocal, pessoas: z.number().int().min(1).max(100).nullable() }),
+    (ops, e) => ops.remarcarReservaMesa?.(e) ?? Promise.resolve(semMesas),
+  ),
+  ferramenta(
+    "cancelar_reserva_mesa",
+    "Cancela uma reserva de mesa deste cliente, depois que ele confirmou o cancelamento.",
+    { reserva_id: texto("ID vindo de minhas_reservas_mesa.") },
+    z.object({ reserva_id: uuid }),
+    (ops, e) => ops.cancelarReservaMesa?.(e) ?? Promise.resolve(semMesas),
+  ),
+];
+
 export const DEFINICOES_FERRAMENTAS: Anthropic.Beta.BetaTool[] = FERRAMENTAS.map((f) => f.definicao);
 export const DEFINICOES_RESERVA: Anthropic.Beta.BetaTool[] = FERRAMENTAS_RESERVA.map((f) => f.definicao);
+export const DEFINICOES_MESA: Anthropic.Beta.BetaTool[] = FERRAMENTAS_MESA.map((f) => f.definicao);
 
-/** Ferramentas que vão para a IA desta empresa (reservas só para quem tem quartos). */
-export function definicoesDaEmpresa(comReservas: boolean): Anthropic.Beta.BetaTool[] {
-  return comReservas ? [...DEFINICOES_FERRAMENTAS, ...DEFINICOES_RESERVA] : DEFINICOES_FERRAMENTAS;
+/** Ferramentas que vão para a IA desta empresa (quartos só para quem tem quartos; mesas só para quem tem mesas). */
+export function definicoesDaEmpresa(comReservas: boolean, comMesas = false): Anthropic.Beta.BetaTool[] {
+  return [...DEFINICOES_FERRAMENTAS, ...(comReservas ? DEFINICOES_RESERVA : []), ...(comMesas ? DEFINICOES_MESA : [])];
 }
 
 /** Valida a entrada vinda do modelo e executa. Nunca lança: erro vira resultado para o modelo. */
 export async function executarFerramenta(ops: Operacoes, nome: string, entrada: unknown): Promise<ResultadoFerramenta> {
-  const f = [...FERRAMENTAS, ...FERRAMENTAS_RESERVA].find((x) => x.definicao.name === nome);
+  const f = [...FERRAMENTAS, ...FERRAMENTAS_RESERVA, ...FERRAMENTAS_MESA].find((x) => x.definicao.name === nome);
   if (!f) return { ok: false, erro: `Ferramenta desconhecida: ${nome}` };
   const validado = f.validar.safeParse(entrada);
   if (!validado.success) {

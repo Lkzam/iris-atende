@@ -9,7 +9,10 @@ export type TipoAviso =
   | "atendente_solicitado"
   | "reserva_criada"
   | "reserva_remarcada"
-  | "reserva_cancelada";
+  | "reserva_cancelada"
+  | "mesa_reservada"
+  | "mesa_remarcada"
+  | "mesa_cancelada";
 
 const MAX_TENTATIVAS = 5;
 
@@ -23,6 +26,7 @@ export async function avisarEmpresa(
   texto: string,
   agendamentoId: string | null,
   reservaId: string | null = null,
+  reservaMesaId: string | null = null,
 ) {
   const sb = supabaseAdmin();
   const { data: empresa } = await sb.from("empresas").select("telefone_aviso").eq("id", empresaId).single();
@@ -33,6 +37,7 @@ export async function avisarEmpresa(
       empresa_id: empresaId,
       agendamento_id: agendamentoId,
       ...(reservaId ? { reserva_id: reservaId } : {}),
+      ...(reservaMesaId ? { reserva_mesa_id: reservaMesaId } : {}),
       tipo,
       destino: destino || "-",
       texto,

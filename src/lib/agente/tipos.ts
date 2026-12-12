@@ -1,5 +1,6 @@
 import type { UsoChamada } from "./custos";
 import type { RegrasHospedagem } from "@/lib/reservas/regras";
+import type { RegrasMesa } from "@/lib/mesas/regras";
 // Tipos compartilhados entre o agente (Pessoa B) e o canal/integrações (Pessoa A).
 // Mudanças aqui afetam os dois lados: combinar antes.
 
@@ -28,7 +29,7 @@ export interface ConfigIa {
 export interface ContextoConversa {
   empresaId: string;
   empresaNome: string;
-  nicho: "salao" | "clinica_odontologica" | "pousada" | "outro";
+  nicho: "salao" | "clinica_odontologica" | "pousada" | "restaurante" | "outro";
   fuso: string;
   endereco: string | null;
   conversaId: string;
@@ -39,6 +40,8 @@ export interface ContextoConversa {
   simulacao: boolean; // simulador do painel: nada é gravado de verdade
   /** Reservas por diária (pousada). Vazio = a empresa não tem quartos cadastrados: a IA não oferece reservas. */
   hospedagem?: RegrasHospedagem | null;
+  /** Reservas de mesa (restaurante). Vazio = a empresa não tem mesas cadastradas: a IA não oferece reserva de mesa. */
+  mesas?: RegrasMesa | null;
   /** Minutos desde a 1ª mensagem ainda sem resposta (IA estava fora do ar). Acima de 5, a IA pede desculpas. */
   atrasoMinutos?: number;
 }
@@ -87,6 +90,12 @@ export interface Operacoes {
   minhasReservas?(): Promise<ResultadoFerramenta>;
   remarcarReserva?(e: { reserva_id: string; entrada: string; saida: string; quarto_id?: string | null; hospedes?: number | null }): Promise<ResultadoFerramenta>;
   cancelarReserva?(e: { reserva_id: string }): Promise<ResultadoFerramenta>;
+  // Reservas de mesa (só quando a empresa tem mesas)
+  consultarMesas?(e: { data: string; pessoas: number; a_partir_das?: string | null }): Promise<ResultadoFerramenta>;
+  reservarMesa?(e: { inicio: string; pessoas: number; nome_cliente?: string | null; observacao?: string | null }): Promise<ResultadoFerramenta>;
+  minhasReservasMesa?(): Promise<ResultadoFerramenta>;
+  remarcarReservaMesa?(e: { reserva_id: string; novo_inicio: string; pessoas?: number | null }): Promise<ResultadoFerramenta>;
+  cancelarReservaMesa?(e: { reserva_id: string }): Promise<ResultadoFerramenta>;
 }
 
 export interface MensagemHistorico {

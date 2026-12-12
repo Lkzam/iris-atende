@@ -26,7 +26,7 @@ const RAMOS: Ramo[] = [
     titulo: "2. Conectar",
     cor: "var(--ok)",
     lado: "dir",
-    y: 100,
+    y: 65,
     filhos: [
       { nome: "WhatsApp da empresa", ancora: "whatsapp" },
       { nome: "Google Agenda", ancora: "google" },
@@ -50,7 +50,7 @@ const RAMOS: Ramo[] = [
     titulo: "4. Acompanhar",
     cor: "var(--alerta)",
     lado: "dir",
-    y: 270,
+    y: 196,
     filhos: [
       { nome: "Relatório do mês", ancora: "relatorio" },
       { nome: "Usuários", ancora: "usuarios" },
@@ -58,14 +58,17 @@ const RAMOS: Ramo[] = [
     ],
   },
   {
-    titulo: "5. Pousada",
+    titulo: "5. Reservas",
     cor: "var(--destaque)",
     lado: "dir",
-    y: 440,
+    y: 405,
     filhos: [
-      { nome: "Como funciona", ancora: "pousada" },
+      { nome: "Pousada: como funciona", ancora: "pousada" },
       { nome: "Quartos", ancora: "quartos" },
-      { nome: "Reservas", ancora: "reservas" },
+      { nome: "Reservas (quartos)", ancora: "reservas" },
+      { nome: "Restaurante: como funciona", ancora: "restaurante" },
+      { nome: "Mesas", ancora: "mesas" },
+      { nome: "Reservas de mesa", ancora: "reservas-mesa" },
     ],
   },
 ];
@@ -78,7 +81,7 @@ function MapaMental() {
   const cy = A / 2;
   return (
     <svg className="mapa-mental" viewBox={`0 0 ${L} ${A}`} role="img" aria-labelledby="mapa-titulo">
-      <title id="mapa-titulo">Mapa mental do painel: configurar, conectar, dia a dia, acompanhar e, para pousadas, quartos e reservas</title>
+      <title id="mapa-titulo">Mapa mental do painel: configurar, conectar, dia a dia, acompanhar e, para pousadas e restaurantes, as reservas</title>
       {RAMOS.map((r) => {
         const bx = r.lado === "esq" ? 330 : L - 330;
         const fx = r.lado === "esq" ? 120 : L - 120;
@@ -159,6 +162,15 @@ const JORNADA = [
   { icone: "✅", titulo: "Confirma", texto: "Repete o resumo e só agenda depois do “sim” do cliente." },
   { icone: "📲", titulo: "Você é avisado", texto: "Aparece na Agenda, no Google e chega um aviso no WhatsApp de avisos." },
   { icone: "⏰", titulo: "Lembrete", texto: "Antes do horário, a IA lembra o cliente e pede confirmação." },
+];
+
+const RESERVA_MESA = [
+  { icone: "💬", titulo: "Cliente pede", texto: "Diz o dia, o horário e quantas pessoas." },
+  { icone: "🍽️", titulo: "IA consulta", texto: "Mostra só os horários com mesa livre que cabe o grupo." },
+  { icone: "✅", titulo: "Confirma", texto: "Repete o resumo (dia, hora, pessoas), avisa a tolerância e só reserva depois do “sim”." },
+  { icone: "📲", titulo: "Você é avisado", texto: "A reserva aparece em Reservas de mesa, no Google e no WhatsApp de avisos." },
+  { icone: "⏰", titulo: "Lembrete", texto: "Antes do horário, a IA lembra o cliente e pede confirmação." },
+  { icone: "🙋", titulo: "No dia", texto: "Marque “Veio” ou “Não veio”. Grupo grande vai direto para a equipe." },
 ];
 
 const RESERVA = [
@@ -375,6 +387,33 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
     ],
   },
   {
+    grupo: "Restaurante (reserva de mesa)",
+    telas: [
+      {
+        ancora: "mesas",
+        nome: "Mesas",
+        href: "/painel/mesas",
+        serve: "Os tamanhos de mesa e quantas você tem de cada, os horários em que aceita reserva em cada dia da semana e as regras: tempo de mesa, tolerância de atraso e tamanho máximo de grupo.",
+        dicas: [
+          "Cadastre o tamanho, não cada mesa: “Mesa para 4”, quantidade 5. A IA reserva até 5 no mesmo horário.",
+          "Horários no formato 12:00-14:30, 19:00-22:00: é o primeiro e o último horário em que alguém pode chegar.",
+          "Separe algumas mesas para quem chega sem reserva: cadastre só as que podem ser reservadas.",
+        ],
+      },
+      {
+        ancora: "reservas-mesa",
+        nome: "Reservas de mesa",
+        href: "/painel/reservas-mesa",
+        serve: "O dia escolhido com a ocupação de cada tamanho de mesa por horário (ex.: 2/5 = 2 de 5 mesas ocupadas), a lista de reservas e o formulário de reserva manual.",
+        dicas: [
+          "Reserva que chegou por telefone ou no balcão: cadastre aqui para a IA não oferecer a mesma mesa.",
+          "Grupo grande que a equipe combinou também entra aqui: no painel não há limite de grupo.",
+          "Depois do horário, marque “Veio” ou “Não veio” para acompanhar quem falta.",
+        ],
+      },
+    ],
+  },
+  {
     grupo: "Dia a dia",
     telas: [
       {
@@ -465,6 +504,14 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
 
 const DUVIDAS = [
   {
+    p: "Tenho um restaurante. A IA reserva mesa?",
+    r: "Reserva. Cadastre os tamanhos de mesa e os horários de reserva em Mesas. A IA pergunta dia, horário e número de pessoas, coloca o grupo na menor mesa livre que cabe e nunca passa do número de mesas no mesmo horário. Veja a parte “Restaurante: reserva de mesa” desta página.",
+  },
+  {
+    p: "E se um grupo grande quiser reservar?",
+    r: "Acima do “Grupo máximo pela IA” (padrão 10 pessoas), a IA não reserva: ela chama a equipe para combinar (juntar mesas, espaço separado). Depois você cadastra a reserva em Reservas de mesa → Nova reserva manual.",
+  },
+  {
     p: "Tenho uma pousada. O painel serve para mim?",
     r: "Serve. Em vez de serviços com horário, cadastre os tipos de quarto em Quartos, com a quantidade de cada um. A IA reserva por diária e nunca passa do número de quartos da mesma noite. Veja a parte “Pousada: reservas por diária” desta página.",
   },
@@ -521,6 +568,7 @@ export function ConteudoAjuda() {
         <a href="#jornada">Como um agendamento acontece</a>
         <a href="#servicos-profissionais">Serviços e profissionais</a>
         <a href="#pousada">Pousada: reservas por diária</a>
+        <a href="#restaurante">Restaurante: reserva de mesa</a>
         <a href="#whatsapp">Conectar o WhatsApp</a>
         <a href="#google">Conectar o Google Agenda</a>
         <a href="#telas">Cada tela</a>
@@ -531,7 +579,7 @@ export function ConteudoAjuda() {
         <h2>Mapa do painel</h2>
         <p className="sutil">
           O painel tem quatro partes. Faça na ordem: primeiro <strong>configure</strong> e <strong>conecte</strong>; depois é só
-          acompanhar o <strong>dia a dia</strong>. Pousadas usam também a quinta parte, de <strong>quartos e reservas</strong>.
+          acompanhar o <strong>dia a dia</strong>. Pousadas e restaurantes usam também a quinta parte, de <strong>reservas</strong> (quartos ou mesas).
         </p>
         <MapaMental />
         <MapaLista />
@@ -654,6 +702,47 @@ export function ConteudoAjuda() {
           <li>Se ninguém marcar até o prazo, a reserva é cancelada, o quarto volta a ficar livre e você recebe um aviso.</li>
           <li>Sinal 0% = sem sinal: a reserva já sai confirmada.</li>
         </ul>
+      </section>
+
+      <section className="cartao" id="restaurante">
+        <h2>Restaurante: reserva de mesa</h2>
+        <p className="sutil">
+          Para restaurante a IA reserva <strong>mesa num horário</strong>. As telas <Link href="/painel/mesas">Mesas</Link> e{" "}
+          <Link href="/painel/reservas-mesa">Reservas de mesa</Link> aparecem no menu assim que você cadastra a primeira mesa.
+        </p>
+        <ul className="lista-ajuda">
+          <li>
+            Você cadastra o <strong>tamanho</strong> da mesa e quantas tem: “Mesa para 2” × 6, “Mesa para 4” × 4. A IA põe o grupo na
+            <strong> menor mesa livre que cabe</strong>: casal vai para a de 2; se as de 2 lotarem naquele horário, vai para a de 4.
+          </li>
+          <li>
+            Cada reserva <strong>segura a mesa</strong> pelo tempo de mesa (padrão 2 horas). Uma mesa reservada às 19:00 volta a ficar
+            livre às 21:00.
+          </li>
+          <li>
+            Os horários vão de 30 em 30 minutos (ou 15 / 60) dentro das faixas que você colocou para cada dia. Feriado fechado: use um
+            bloqueio para “todos” em Profissionais e horários.
+          </li>
+          <li>
+            Não tem sinal: a IA avisa a <strong>tolerância de atraso</strong> (padrão 15 minutos) e manda lembrete antes do horário.
+          </li>
+          <li>
+            Grupo acima do limite (padrão 10 pessoas) vai para a equipe pelo alerta; a IA não reserva sozinha.
+          </li>
+        </ul>
+        <h3 className="subtitulo-ajuda">Como uma reserva de mesa acontece</h3>
+        <ol className="jornada">
+          {RESERVA_MESA.map((j, i) => (
+            <li key={j.titulo}>
+              <span className="jornada-icone" aria-hidden="true">
+                {j.icone}
+              </span>
+              <span className="jornada-num">{i + 1}</span>
+              <strong>{j.titulo}</strong>
+              <span className="sutil">{j.texto}</span>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section className="cartao" id="whatsapp">

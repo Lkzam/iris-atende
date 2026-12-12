@@ -42,6 +42,8 @@ vi.mock("@/lib/atendimento/sincronizacao", () => ({ sincronizarPendentes: async 
 vi.mock("@/lib/atendimento/lembretes", () => ({ enviarLembretes: async () => 5 }));
 vi.mock("@/lib/reservas/varredura", () => ({ expirarSinaisVencidos: async () => 6, enviarLembretesDeReserva: async () => 7 }));
 vi.mock("@/lib/reservas/google", () => ({ sincronizarReservasPendentes: async () => 8 }));
+vi.mock("@/lib/mesas/varredura", () => ({ enviarLembretesDeMesa: async () => 9 }));
+vi.mock("@/lib/mesas/google", () => ({ sincronizarReservasMesaPendentes: async () => 10 }));
 vi.mock("@/lib/atendimento/queda-aviso", () => ({
   avisarQuedasDeWhatsApp: async () => {
     throw new Error("SMTP fora do ar");
@@ -161,6 +163,6 @@ describe("varredura (cron)", () => {
   it("com o segredo: roda todas as filas; uma falhar não derruba as outras", async () => {
     const r = await chamar(`Bearer ${process.env.CRON_SECRET}`);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true, conversas: 1, respostas: 4, avisos: 2, agenda: 3, lembretes: 5, quedas: -1, sinais: 6, lembretesReserva: 7, reservasGoogle: 8 });
+    expect(await r.json()).toEqual({ ok: true, conversas: 1, respostas: 4, avisos: 2, agenda: 3, lembretes: 5, quedas: -1, sinais: 6, lembretesReserva: 7, reservasGoogle: 8, lembretesMesa: 9, mesasGoogle: 10 });
   });
 });

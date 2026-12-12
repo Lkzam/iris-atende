@@ -76,7 +76,7 @@ export async function responderCliente(e: EntradaAgente): Promise<RespostaAgente
       model: e.modelo,
       max_tokens: 16000,
       system,
-      tools: definicoesDaEmpresa(Boolean(e.contexto.hospedagem)),
+      tools: definicoesDaEmpresa(Boolean(e.contexto.hospedagem), Boolean(e.contexto.mesas)),
       messages: mensagens,
       output_config: { effort: "medium" },
       // Se o modelo recusar por política de segurança, o próprio servidor tenta outro modelo.

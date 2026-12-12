@@ -17,9 +17,12 @@ export interface Template {
   expediente: { dias: number[]; inicio: string; fim: string };
   /** Hospedagem: tipos de quarto de exemplo (o dono ajusta em Quartos). */
   quartos?: { nome: string; descricao: string; quantidade: number; hospedes_max: number; diaria_centavos: number }[];
+  /** Restaurante: mesas de exemplo e horários de reserva (o dono ajusta em Mesas). */
+  mesas?: { nome: string; lugares: number; quantidade: number }[];
+  horariosMesa?: { dias: number[]; faixas: { inicio: string; fim: string }[] };
 }
 
-export type Nicho = "salao" | "clinica_odontologica" | "pousada" | "outro";
+export type Nicho = "salao" | "clinica_odontologica" | "pousada" | "restaurante" | "outro";
 
 export const TEMPLATES: Record<Nicho, Template> = {
   salao: {
@@ -60,6 +63,26 @@ export const TEMPLATES: Record<Nicho, Template> = {
     faq: "Café da manhã: incluso na diária.\nEstacionamento: gratuito no local.\nPets: consulte a equipe.",
     regras: "Se o cliente pedir algo especial (berço, cama extra, chegada fora do horário), anote e chame um atendente para confirmar.",
     expediente: { dias: [], inicio: "08:00", fim: "20:00" },
+  },
+  restaurante: {
+    servicos: [],
+    mesas: [
+      { nome: "Mesa para 2", lugares: 2, quantidade: 6 },
+      { nome: "Mesa para 4", lugares: 4, quantidade: 4 },
+      { nome: "Mesa para 6", lugares: 6, quantidade: 2 },
+    ],
+    horariosMesa: {
+      dias: [2, 3, 4, 5, 6, 7],
+      faixas: [
+        { inicio: "12:00", fim: "14:30" },
+        { inicio: "19:00", fim: "22:00" },
+      ],
+    },
+    tom: "Simpático e ágil, como a recepção de um restaurante. Frases curtas.",
+    boasVindas: "Olá! 🍽️ Posso te ajudar a reservar uma mesa, ver o horário de funcionamento ou tirar dúvidas.",
+    faq: "Formas de pagamento: Pix, débito e crédito.\nCardápio: peça à equipe ou veja no nosso Instagram.",
+    regras: "Pedidos especiais (bolo de aniversário, decoração, cardápio fechado para grupo) devem ser confirmados pela equipe: chame um atendente.",
+    expediente: { dias: [], inicio: "12:00", fim: "23:00" },
   },
   outro: {
     servicos: [{ nome: "Atendimento", duracao_min: 60, tipo_preco: "sob_orcamento", preco_centavos: null }],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { definicoesDaEmpresa } from "@/lib/agente/ferramentas";
 
-const DEFINICOES_FERRAMENTAS = definicoesDaEmpresa(true);
+const DEFINICOES_FERRAMENTAS = definicoesDaEmpresa(true, true);
 
 // A API da Anthropic recusa a chamada INTEIRA se o esquema de uma ferramenta for inválido (aconteceu em 04/12/2026:
 // enum ["pix","presencial",null] com type ["string","null"] derrubou todas as respostas). Estas regras imitam a validação.

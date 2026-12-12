@@ -24,6 +24,7 @@ const NICHO: Record<ContextoConversa["nicho"], string> = {
   clinica_odontologica:
     "clínica odontológica (atenção redobrada à regra 7: nunca colete informação clínica; urgências e dúvidas clínicas vão para chamar_atendente)",
   pousada: "pousada / hospedagem com reservas por diária",
+  restaurante: "restaurante com reserva de mesa",
   outro: "prestador de serviços com agendamento",
 };
 
@@ -60,6 +61,7 @@ export function promptDaEmpresa(c: ContextoConversa): string {
     "</configuracao_da_empresa>",
     fluxo(cfg),
     hospedagem(c),
+    restaurante(c),
   ]
     .filter(Boolean)
     .join("\n");
@@ -107,6 +109,22 @@ function hospedagem(c: ContextoConversa): string {
     );
   }
   return `<reservas_de_hospedagem>\n${linhas.join("\n")}\n</reservas_de_hospedagem>`;
+}
+
+/** Reserva de mesa (restaurante): entra só quando a empresa tem mesas cadastradas. */
+function restaurante(c: ContextoConversa): string {
+  const m = c.mesas;
+  if (!m) return "";
+  const linhas = [
+    "Esta empresa faz reserva de mesa, com as ferramentas consultar_mesas, reservar_mesa, minhas_reservas_mesa, remarcar_reserva_mesa e cancelar_reserva_mesa.",
+    "Para reservar: pergunte o dia, o horário e quantas pessoas; use consultar_mesas; ofereça só horários livres que vieram no resultado. Antes de reservar, repita o resumo (dia, hora e número de pessoas) e peça confirmação. Só chame reservar_mesa depois do sim do cliente.",
+    "Se o cliente fizer um pedido especial (aniversário, cadeirinha, área externa), passe em observacao. Não prometa mesa específica nem lugar no salão: diga que a equipe tenta atender.",
+    `Avise que a mesa fica segurada por ${m.toleranciaMin} minutos depois do horário.`,
+    `Grupos acima de ${m.grupoMax} pessoas: não reserve; use chamar_atendente para a equipe combinar.`,
+    "Se o horário estiver lotado, diga isso com clareza e ofereça os horários livres mais próximos ou outro dia.",
+    "Para remarcar ou cancelar, use minhas_reservas_mesa para achar a reserva do próprio cliente.",
+  ];
+  return `<reserva_de_mesa>\n${linhas.join("\n")}\n</reserva_de_mesa>`;
 }
 
 /** Pagamento: só entra no prompt o que a empresa ligou. A chave vem do painel da empresa (sem tags). */

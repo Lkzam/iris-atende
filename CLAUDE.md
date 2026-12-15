@@ -84,6 +84,10 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   Telas Quartos e Mesas programam dias inteiros (`Fechamentos.tsx`); "Todos" em Profissionais escolhe a área.
 - **Chave de idempotência** (`src/lib/atendimento/chave.ts`): se cair num registro cancelado, deriva outra chave (cancelar e pedir igual de novo).
 - **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`).
+- **Agendamento pela equipe** (`/painel/agenda/novo`, contas puras em `src/lib/agenda/manual.ts`): cliente que ligou ou vinha
+  de outra agenda, com repetição (semanal/quinzenal/4 semanas, até 26 vezes). Cada ocorrência = `criar_agendamento` com
+  `origem 'painel'`, sem conversa; chave = lote do formulário + horário (reenviar não duplica); ocupado fica de fora e é listado.
+  Cliente achado pelo telefone com e sem o 9. Não avisa a empresa no WhatsApp; lembrete e Google funcionam normalmente.
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho

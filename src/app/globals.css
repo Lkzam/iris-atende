@@ -568,3 +568,4 @@ tr.apagada td { color: var(--texto-2); }
 }
 .ir-para-data { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
 .ir-para-data input { width: auto; }
+.lista-resultado { margin: 8px 0 0; padding-left: 0; list-style: none; display: grid; gap: 4px; font-weight: 400; }

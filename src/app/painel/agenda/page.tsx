@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { agoraMs } from "@/lib/tempo";
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
@@ -89,7 +90,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
     sb.from("empresas").select("fuso").eq("id", s.empresaId).single(),
     sb
       .from("agendamentos")
-      .select("id, periodo, status, preco_centavos, origem, forma_pagamento, pagamento_confirmado_em, lembrete_enviado_em, lembrete_erro, cliente_confirmou_em, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
+      .select("id, periodo, status, preco_centavos, origem, observacao, forma_pagamento, pagamento_confirmado_em, lembrete_enviado_em, lembrete_erro, cliente_confirmou_em, google_sync, google_erro, clientes(nome, telefone), servicos(nome, tipo_preco), profissionais(nome)")
       .eq("empresa_id", s.empresaId)
       .overlaps("periodo", `[${inicio.toISOString()},${fim.toISOString()})`)
       .limit(500),
@@ -115,11 +116,16 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
 
   return (
     <>
+      <div className="cabecalho com-acao">
+        <div>
+          <h1>Agenda</h1>
+          <p className="sutil">Próximos {janela} dias.</p>
+        </div>
+        <Link href="/painel/agenda/novo" className="botao destaque">
+          Novo agendamento
+        </Link>
+      </div>
       <div className="cabecalho">
-        <h1>Agenda</h1>
-        <p className="sutil">
-          Próximos {janela} dias.
-        </p>
         <nav className="abas" aria-label="Período">
           {[7, 14, 30, 60].map((d) => (
             <a key={d} href={`?dias=${d}`} aria-current={d === janela ? "page" : undefined}>
@@ -190,7 +196,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                         {servico.nome} · {prof.nome} · {formatarPreco(servico.tipo_preco, a.preco_centavos)}
                         {a.forma_pagamento === "presencial" ? " · paga no local" : ""}
                         {a.google_sync === "erro" ? ` · Google: ${a.google_erro ?? "erro"}` : ""}
+                        {a.origem === "painel" ? " · marcado pela equipe" : ""}
                       </div>
+                      {a.observacao && <div className="sutil">📝 {a.observacao}</div>}
                       {a.status === "confirmado" && (a.cliente_confirmou_em || a.lembrete_enviado_em || a.lembrete_erro) && (
                         <div className="sutil">
                           {a.cliente_confirmou_em ? (

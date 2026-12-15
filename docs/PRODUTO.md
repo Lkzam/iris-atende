@@ -31,6 +31,7 @@ espera, desiste e marca com o concorrente. Horário marcado em dobro, faltas, cl
 | Google Agenda | Horários vão para o Google Agenda; compromissos de lá bloqueiam o horário. |
 | Tela da equipe | O dia de cada profissional numa tela para deixar aberta no PC ou na TV. |
 | Pix pela conversa | Cliente escolhe Pix ou pagar no local; a empresa confere e marca "Pix recebido". |
+| Agendamento pela equipe | Cliente que ligou ou que já estava na agenda antiga; com repetição semanal (ex.: o banho do pet toda semana). |
 | Relatório do mês | Agendamentos, faltas, faturamento estimado, serviços e horários mais procurados. |
 | Equipe | Até 10 logins por empresa (dono e atendentes). |
 | Simulador | Testar a IA como se fosse um cliente, antes de ligar no WhatsApp. |

@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
 import { ehPlano, podeAbrir, type Plano } from "@/lib/acesso";
@@ -34,8 +35,9 @@ export interface Sessao {
   plano: Plano | null;
 }
 
-/** Usuário logado + a empresa dele. Redireciona para o login se não houver sessão. */
-export async function exigirSessao(): Promise<Sessao> {
+/** Usuário logado + a empresa dele. Redireciona para o login se não houver sessão.
+ *  cache(): layout e página leem a sessão uma vez só por requisição (antes eram 2 idas ao Auth e 2 ao banco). */
+export const exigirSessao = cache(async function exigirSessao(): Promise<Sessao> {
   const sb = await supabaseUsuario();
   const { data } = await sb.auth.getUser();
   if (!data.user) redirect("/entrar");
@@ -56,7 +58,7 @@ export async function exigirSessao(): Promise<Sessao> {
     telas: (membro?.telas as string[] | null) ?? null,
     plano: ehPlano(empresa?.plano) ? empresa.plano : null,
   };
-}
+});
 
 /** Igual a exigirSessao, mas exige que a empresa já exista (senão manda para o cadastro). */
 export async function exigirEmpresa(): Promise<Sessao & { empresaId: string; empresaNome: string }> {

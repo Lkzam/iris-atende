@@ -93,8 +93,12 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   e valor juntos; Asaas via `atualizarValor`). Escolhido no cadastro, trocado em Assinatura (só o dono). O plano esconde telas
   (`podeAbrir`) e tira quartos/mesas da IA (worker).
 - **Permissão por tela** (migração 0016): `membros.telas` = grupos (`GRUPOS` em `acesso.ts`), null = todas; dono vê tudo.
-  Cada página e cada server action chamam `exigirTela(rota)` (action pode ser chamada de qualquer rota). Limite conhecido:
-  a RLS ainda é por empresa, não por tela (quem tem login lê os dados da empresa pela API do Supabase).
+  Cada página e cada server action chamam `exigirTela(rota)` (action pode ser chamada de qualquer rota). No banco (migração 0017,
+  `posso_editar(empresa, grupos)`): escrita em cadastros só com "cadastros", config_ia com ia/empresa/cadastros, empresas com
+  "empresa", conversas/alertas com "conversas", texto das mensagens só com "conversas", apagar cliente só dono. Leitura dos
+  demais dados continua por empresa. Nova escrita pelo login do usuário? Confira o grupo da política (`tests/db/escrita-por-tela.test.ts`).
+- **Desempenho do painel**: `exigirSessao` em `cache()` (uma leitura por requisição), consultas do layout em paralelo,
+  `Atualizar` só relê com a aba visível.
 - **Aviso ao profissional**: `profissionais.whatsapp_aviso` (opcional); `avisarEmpresa` manda o mesmo aviso do agendamento
   para ele (outra linha em `notificacoes`, a varredura reenvia). Sem custo de IA.
 - **Mapa do atendimento saiu** (12/2026): `/painel/fluxo` redireciona; Pix em Dados da empresa e lembrete em Comportamento da IA

@@ -18,16 +18,18 @@ import { AbasCelular, BotaoMenuCelular, FecharMenuCelular } from "./MenuCelular"
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
   const sessao = await exigirEmpresa();
   const sb = await supabaseUsuario();
-  // Alertas abertos (RLS: só da empresa logada). Alta prioridade vira faixa no topo de todas as páginas.
-  const { data: abertos } = await sb
+  // Tudo em paralelo: cada consulta é uma ida ao banco, e o painel se relê sozinho (alertas, conversas).
+  const [{ data: abertos }, { data: caido }, assinatura, tetoLido] = await Promise.all([
+    // Alertas abertos (RLS: só da empresa logada). Alta prioridade vira faixa no topo de todas as páginas.
+    sb
     .from("classificacoes")
     .select("prioridade")
     .eq("empresa_id", sessao.empresaId)
     .eq("alerta", true)
     .is("resolvido_em", null)
-    .limit(100);
-  // WhatsApp que estava conectado e caiu: a IA parou de responder. Faixa vermelha em todas as páginas.
-  const { data: caido } = await sb
+    .limit(100),
+    // WhatsApp que estava conectado e caiu: a IA parou de responder. Faixa vermelha em todas as páginas.
+    sb
     .from("canais")
     .select("desconectado_em, empresas(fuso)")
     .eq("empresa_id", sessao.empresaId)
@@ -36,11 +38,13 @@ export default async function LayoutPainel({ children }: { children: React.React
     .neq("status", "conectado")
     .not("desconectado_em", "is", null)
     .limit(1)
-    .maybeSingle();
-  const assinatura = await assinaturaDaEmpresa(sessao.empresaId);
+    .maybeSingle(),
+    assinaturaDaEmpresa(sessao.empresaId),
+    tetoDaEmpresa(sessao.empresaId),
+  ]);
   const bloqueada = assinatura?.situacao.estado === "bloqueada";
   const avisoAssinatura = assinatura && !bloqueada ? avisoDoPainel(assinatura.situacao) : null;
-  const teto = bloqueada ? null : await tetoDaEmpresa(sessao.empresaId);
+  const teto = bloqueada ? null : tetoLido;
   const total = abertos?.length ?? 0;
   const altas = (abertos ?? []).filter((a) => a.prioridade === "alta").length;
   const recolhida = (await cookies()).get("lateral")?.value === "recolhida";

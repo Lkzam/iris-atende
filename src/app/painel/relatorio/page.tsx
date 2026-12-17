@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
 import { limitesDoMes, relatorioDoMes, type AgendamentoDoMes, type Contagem } from "@/lib/relatorio/mes";
 
@@ -38,6 +39,8 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
   const fuso = empresa?.fuso ?? "America/Sao_Paulo";
   const agora = new Date();
   const { inicio, fim, chave } = limitesDoMes(mes, fuso, agora);
+  // Mensagens: só contagem, pelo servidor. A leitura das mensagens pelo login é só de quem tem "conversas" (migração 0017).
+  const admin = supabaseAdmin();
 
   const [{ data: agendamentos }, respostas, clientesNovos, recebidas, alertas] = await Promise.all([
     sb
@@ -48,7 +51,7 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
       .eq("empresa_id", s.empresaId)
       .overlaps("periodo", `[${inicio.toISOString()},${fim.toISOString()})`)
       .limit(5000),
-    sb
+    admin
       .from("mensagens")
       .select("id", { count: "exact", head: true })
       .eq("empresa_id", s.empresaId)
@@ -62,7 +65,7 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
       .eq("empresa_id", s.empresaId)
       .gte("criado_em", inicio.toISOString())
       .lt("criado_em", fim.toISOString()),
-    sb
+    admin
       .from("mensagens")
       .select("id", { count: "exact", head: true })
       .eq("empresa_id", s.empresaId)

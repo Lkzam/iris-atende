@@ -4,7 +4,7 @@ import { DateTime } from "luxon";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { periodoTexto } from "@/lib/atendimento/formatos";
 
 // Fechamento de dias inteiros de uma parte do negócio (pousada ou restaurante), gravado em `bloqueios` sem profissional.
@@ -15,7 +15,7 @@ function atualizarTelas() {
 }
 
 export async function adicionarFechamento(form: FormData) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/quartos");
   const d = z
     .object({
       area: z.enum(["quartos", "mesas"]),
@@ -44,7 +44,7 @@ export async function adicionarFechamento(form: FormData) {
 }
 
 export async function removerFechamento(form: FormData) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/quartos");
   const id = z.uuid().parse(form.get("id"));
   const voltar = VOLTAR[String(form.get("area"))] ?? "/painel/quartos";
   const sb = await supabaseUsuario();

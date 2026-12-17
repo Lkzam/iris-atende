@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { formatarDataHora } from "@/lib/agenda/disponibilidade";
 import { Atualizar } from "../Atualizar";
 
@@ -22,7 +22,7 @@ const PRIORIDADE: Record<string, { classe: string; texto: string }> = {
 
 async function resolver(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/alertas");
   const sb = await supabaseUsuario();
   // Cliente do usuário: a RLS garante que só resolve alerta da própria empresa; o grant só libera estas 2 colunas.
   await sb
@@ -46,7 +46,7 @@ type Linha = {
 };
 
 export default async function Alertas({ searchParams }: { searchParams: Promise<{ categoria?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/alertas");
   const { categoria } = await searchParams;
   const filtro = categoria && categoria in CATEGORIA ? categoria : null;
   const sb = await supabaseUsuario();

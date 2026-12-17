@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DateTime } from "luxon";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sha256 } from "@/lib/cripto";
 import { agoraMs } from "@/lib/tempo";
@@ -16,7 +16,7 @@ import { BotaoEnviar } from "../BotaoEnviar";
 
 /** A reserva é da empresa de quem está logado? (checado pela RLS antes de usar o cliente admin) */
 async function reservaDaEmpresa(id: string) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/reservas-mesa");
   const sb = await supabaseUsuario();
   const { data } = await sb.from("reservas_mesa").select("id, status, periodo").eq("id", id).eq("empresa_id", s.empresaId).maybeSingle();
   return data ? { ...data, empresaId: s.empresaId } : null;
@@ -45,7 +45,7 @@ async function marcar(form: FormData) {
 /** Reserva por telefone ou no balcão: passa pela mesma trava da IA (sem o limite de grupo, quem decide é a equipe). */
 async function reservaManual(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/reservas-mesa");
   const d = z
     .object({
       data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -107,7 +107,7 @@ const SELO: Record<string, { classe: string; texto: string }> = {
 };
 
 export default async function ReservasMesa({ searchParams }: { searchParams: Promise<{ data?: string; aviso?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/reservas-mesa");
   const sb = await supabaseUsuario();
   const { data: dataParam, aviso } = await searchParams;
   const { data: empresa } = await sb.from("empresas").select("fuso").eq("id", s.empresaId).single();

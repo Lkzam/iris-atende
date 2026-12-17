@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { env, temEnv } from "@/lib/env";
-import { exigirEmpresa } from "@/lib/supabase/servidor";
+import { exigirTela } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { segredoAleatorio, sha256 } from "@/lib/cripto";
 import { configEvolution } from "@/lib/atendimento/envio";
@@ -29,7 +29,7 @@ async function canalWhatsApp(empresaId: string) {
 /** Cria a instância na Evolution (ou reconfigura o webhook com um segredo novo) e pede o QR Code. */
 async function conectarWhatsApp() {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/conexoes");
   const sb = supabaseAdmin();
   const cfg = configEvolution();
   const token = segredoAleatorio(32);
@@ -59,7 +59,7 @@ async function conectarWhatsApp() {
 
 async function desconectarWhatsApp() {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/conexoes");
   const canal = await canalWhatsApp(s.empresaId);
   if (!canal) return;
   const cfg = configEvolution();
@@ -79,14 +79,14 @@ async function desconectarWhatsApp() {
 
 async function desconectarGoogle() {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/conexoes");
   await supabaseAdmin().from("integracoes_google").delete().eq("empresa_id", s.empresaId);
   revalidatePath("/painel/conexoes");
 }
 
 async function escolherCalendario(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/conexoes");
   const calendario = String(form.get("calendario") ?? "primary");
   await supabaseAdmin().from("integracoes_google").update({ calendario_padrao: calendario }).eq("empresa_id", s.empresaId);
   revalidatePath("/painel/conexoes");
@@ -99,7 +99,7 @@ const MENSAGENS_GOOGLE: Record<string, string> = {
 };
 
 export default async function Conexoes({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/conexoes");
   const { google: retornoGoogle } = await searchParams;
   const evolutionPronta = temEnv("EVOLUTION_URL") && temEnv("EVOLUTION_API_KEY");
   const googlePronto = temEnv("GOOGLE_CLIENT_ID") && temEnv("GOOGLE_CLIENT_SECRET");

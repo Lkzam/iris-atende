@@ -114,3 +114,9 @@ export async function marcarAvisoDeTeto(empresaId: string, mes: string): Promise
     .select("empresa_id");
   return (data?.length ?? 0) > 0;
 }
+
+/** Preços dos planos (configuração de cobrança). Sem leitura, usa os padrões. */
+export async function precosDosPlanos(): Promise<{ umModuloCentavos: number; completoCentavos: number }> {
+  const { data } = await supabaseAdmin().from("cobranca_config").select("valor_mensal_centavos, valor_completo_centavos").eq("id", true).maybeSingle();
+  return { umModuloCentavos: data?.valor_mensal_centavos ?? 14900, completoCentavos: data?.valor_completo_centavos ?? 19900 };
+}

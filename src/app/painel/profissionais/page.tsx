@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { DateTime } from "luxon";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
-import { lerPeriodo, periodoTexto } from "@/lib/atendimento/formatos";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
+import { lerPeriodo, numeroDeAviso, periodoTexto } from "@/lib/atendimento/formatos";
 import { formatarDataHora } from "@/lib/agenda/disponibilidade";
 import { AREAS, lerArea, nomeDaArea } from "@/lib/fechamentos";
 
@@ -23,17 +23,17 @@ function lerFaixas(texto: string): { inicio: string; fim: string }[] {
 
 async function adicionarProfissional(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/profissionais");
   const nome = String(form.get("nome") ?? "").trim();
   if (!nome) return;
   const sb = await supabaseUsuario();
-  await sb.from("profissionais").insert({ empresa_id: s.empresaId, nome });
+  await sb.from("profissionais").insert({ empresa_id: s.empresaId, nome, whatsapp_aviso: numeroDeAviso(String(form.get("whatsapp_aviso") ?? "")) || null });
   revalidatePath("/painel/profissionais");
 }
 
 async function salvarProfissional(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/profissionais");
   const sb = await supabaseUsuario();
   const id = String(form.get("id"));
   await sb
@@ -42,6 +42,7 @@ async function salvarProfissional(form: FormData) {
       nome: String(form.get("nome")).trim(),
       ativo: form.get("ativo") === "on",
       google_calendar_id: String(form.get("google_calendar_id") ?? "").trim() || null,
+      whatsapp_aviso: numeroDeAviso(String(form.get("whatsapp_aviso") ?? "")) || null,
     })
     .eq("empresa_id", s.empresaId)
     .eq("id", id);
@@ -71,7 +72,7 @@ async function salvarProfissional(form: FormData) {
 
 async function adicionarBloqueio(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/profissionais");
   const sb = await supabaseUsuario();
   const { data: empresa } = await sb.from("empresas").select("fuso").eq("id", s.empresaId).single();
   const fuso = empresa?.fuso ?? "America/Sao_Paulo";
@@ -91,14 +92,14 @@ async function adicionarBloqueio(form: FormData) {
 
 async function removerBloqueio(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/profissionais");
   const sb = await supabaseUsuario();
   await sb.from("bloqueios").delete().eq("empresa_id", s.empresaId).eq("id", String(form.get("id")));
   revalidatePath("/painel/profissionais");
 }
 
 export default async function Profissionais() {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/profissionais");
   const sb = await supabaseUsuario();
   const [profs, servicos, vinculos, horarios, bloqueios, empresa] = await Promise.all([
     sb.from("profissionais").select("*").eq("empresa_id", s.empresaId).order("nome"),
@@ -120,7 +121,7 @@ export default async function Profissionais() {
         <h1>Profissionais e horários</h1>
         <p className="sutil">
           Expediente no formato <code>09:00-12:00, 13:00-18:00</code> (deixe vazio no dia de folga). A IA só oferece horários dentro do
-          expediente, fora dos agendamentos, das folgas e dos compromissos da Google Agenda.
+          expediente, fora dos agendamentos, das folgas e dos compromissos da Google Agenda. Com o <strong>WhatsApp para avisos</strong>, o profissional recebe o aviso de cada horário marcado, remarcado ou cancelado com ele (a empresa continua recebendo todos).
         </p>
       </div>
 
@@ -139,6 +140,16 @@ export default async function Profissionais() {
                 <div>
                   <label>Nome</label>
                   <input name="nome" defaultValue={p.nome} required />
+                </div>
+                <div>
+                  <label htmlFor={`wa-${p.id}`}>WhatsApp para avisos (opcional)</label>
+                  <input
+                    id={`wa-${p.id}`}
+                    name="whatsapp_aviso"
+                    defaultValue={p.whatsapp_aviso ?? ""}
+                    placeholder="(11) 99999-9999"
+                    inputMode="tel"
+                  />
                 </div>
                 <div>
                   <label>ID da agenda Google (opcional)</label>
@@ -181,6 +192,9 @@ export default async function Profissionais() {
         <form action={adicionarProfissional} className="linha">
           <div>
             <input name="nome" placeholder="Nome" required />
+          </div>
+          <div>
+            <input name="whatsapp_aviso" placeholder="WhatsApp para avisos (opcional)" inputMode="tel" aria-label="WhatsApp para avisos" />
           </div>
           <div className="estreito">
             <button type="submit">Adicionar</button>

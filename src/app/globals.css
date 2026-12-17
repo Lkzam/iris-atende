@@ -426,7 +426,7 @@ html.sem-rolagem { overflow: hidden; }
 
   /* Atalhos embaixo */
   .abas-celular {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     background: var(--superficie); border-top: 1px solid var(--linha); padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 -2px 12px rgba(11, 9, 10, 0.06);
   }
@@ -654,3 +654,27 @@ tr.apagada td { color: var(--texto-2); }
 .ir-para-data { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
 .ir-para-data input { width: auto; }
 .lista-resultado { margin: 8px 0 0; padding-left: 0; list-style: none; display: grid; gap: 4px; font-weight: 400; }
+
+/* Planos (cadastro e assinatura) */
+.opcoes-plano { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 8px 0 4px; }
+.opcao-plano {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 14px; border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-p); background: var(--superficie); cursor: pointer; font-weight: 400;
+}
+.opcao-plano:has(input:checked) { border-color: var(--acao); box-shadow: 0 0 0 3px var(--acao-suave); }
+.opcao-plano input { width: auto; min-height: 0; margin-top: 3px; accent-color: var(--acao); }
+.opcao-plano > span { display: flex; flex-direction: column; gap: 2px; }
+.preco-plano { font-weight: 700; font-size: 1.05rem; }
+.rotulo-campo { display: block; font-weight: 600; font-size: 0.88rem; margin: 12px 0 4px; }
+
+/* Usuários: telas liberadas */
+.caixas-telas { border: 1px solid var(--linha); border-radius: var(--raio-p); padding: 12px 14px; margin: 14px 0 0; min-width: 0; }
+.caixas-telas legend { font-weight: 600; font-size: 0.88rem; padding: 0 4px; }
+.atalhos-telas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.atalhos-telas button { min-height: 34px; padding: 4px 12px; font-size: 0.85rem; }
+.grade-telas { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.grade-telas label { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-weight: 400; cursor: pointer; }
+.grade-telas label > span { display: flex; flex-direction: column; }
+.grade-telas input { margin-top: 3px; }
+.resumo-telas { margin-top: 4px; }
+details.mudar-acesso summary { cursor: pointer; color: var(--acao); font-weight: 600; font-size: 0.9rem; }

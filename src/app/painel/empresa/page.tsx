@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
+import { BlocoConfig } from "../BlocoConfig";
 
 const FUSOS = [
   "America/Sao_Paulo",
@@ -26,7 +27,7 @@ const esquema = z.object({
 
 async function salvar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/empresa");
   const d = esquema.parse(Object.fromEntries(form));
   const telefone = d.telefone_aviso.replace(/\D/g, "");
   const sb = await supabaseUsuario();
@@ -43,10 +44,18 @@ async function salvar(form: FormData) {
   revalidatePath("/painel", "layout");
 }
 
-export default async function Empresa() {
-  const s = await exigirEmpresa();
+export default async function Empresa({ searchParams }: { searchParams: Promise<{ salvo?: string }> }) {
+  const { salvo } = await searchParams;
+  const s = await exigirTela("/painel/empresa");
   const sb = await supabaseUsuario();
-  const { data: e } = await sb.from("empresas").select("nome, endereco, fuso, telefone_aviso").eq("id", s.empresaId).single();
+  const [{ data: e }, { data: c }] = await Promise.all([
+    sb.from("empresas").select("nome, endereco, fuso, telefone_aviso").eq("id", s.empresaId).single(),
+    sb
+      .from("config_ia")
+      .select("pagamento_perguntar, pagamento_pix_chave, pagamento_pix_titular, pagamento_instrucoes")
+      .eq("empresa_id", s.empresaId)
+      .single(),
+  ]);
   if (!e) return null;
 
   return (
@@ -82,6 +91,8 @@ export default async function Empresa() {
           <button type="submit">Salvar</button>
         </div>
       </form>
+
+      {c && <BlocoConfig id="pagamento" config={c} voltar="/painel/empresa" salvo={salvo === "pagamento"} />}
     </>
   );
 }

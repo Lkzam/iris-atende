@@ -30,7 +30,22 @@ describe("assinaturas (migração 0008)", () => {
     expect(dias).toBeGreaterThan(6.9);
     expect(dias).toBeLessThan(7.1);
     expect(s.pago_ate).toBeNull();
-    expect(s.valor_mensal_centavos).toBe(9900);
+    // Sem escolha ainda, a empresa nasce no plano completo (0016); o cadastro troca logo em seguida.
+    expect(s.valor_mensal_centavos).toBe(19900);
+  });
+
+  it("definir_plano troca o plano e o valor juntos (só o servidor)", async () => {
+    const r = await db.query<{ v: number }>("select public.definir_plano($1, 'servicos') as v", [b.empresa]);
+    expect(r.rows[0].v).toBe(9900);
+    expect((await assinatura(b.empresa)).valor_mensal_centavos).toBe(9900);
+    const e = await db.query<{ plano: string }>("select plano from empresas where id = $1", [b.empresa]);
+    expect(e.rows[0].plano).toBe("servicos");
+    await db.query("select public.definir_plano($1, 'completo')", [b.empresa]);
+    expect((await assinatura(b.empresa)).valor_mensal_centavos).toBe(19900);
+    await expect(db.query("select public.definir_plano($1, 'vip')", [b.empresa])).rejects.toThrow(/plano_invalido/);
+    // O dono não troca o plano direto na tabela (o grant de update de empresas é só de colunas fixas).
+    await expect(comoUsuario(db, b.usuario, () => db.query("update empresas set plano = 'reservas' where id = $1", [b.empresa]))).rejects.toThrow();
+    await expect(comoUsuario(db, b.usuario, () => db.query("select public.definir_plano($1, 'reservas')", [b.empresa]))).rejects.toThrow();
   });
 
   it("pagamento soma 30 dias a partir do fim do teste (quem paga adiantado não perde dias)", async () => {

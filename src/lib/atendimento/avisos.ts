@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { enviarPeloCanal, canalAtivoDaEmpresa } from "./envio";
+import { numeroDeAviso } from "./formatos";
 
 export type TipoAviso =
   | "agendamento_criado"
@@ -48,6 +49,29 @@ export async function avisarEmpresa(
     .single();
   if (error) throw error;
   if (destino) await enviarAviso(aviso.id);
+  // Agendamento com profissional que tem WhatsApp de aviso: ele recebe o mesmo aviso (só dos próprios atendimentos).
+  if (agendamentoId) await avisarProfissional(empresaId, tipo, texto, agendamentoId, destino);
+}
+
+async function avisarProfissional(empresaId: string, tipo: TipoAviso, texto: string, agendamentoId: string, destinoEmpresa: string) {
+  const sb = supabaseAdmin();
+  const { data: ag } = await sb
+    .from("agendamentos")
+    .select("profissionais(whatsapp_aviso)")
+    .eq("empresa_id", empresaId)
+    .eq("id", agendamentoId)
+    .maybeSingle();
+  const prof = ag?.profissionais as unknown as { whatsapp_aviso: string | null } | null;
+  const destino = numeroDeAviso(prof?.whatsapp_aviso);
+  // Mesmo número da empresa: não manda duas vezes.
+  if (!destino || destino === destinoEmpresa) return;
+  const { data: aviso, error } = await sb
+    .from("notificacoes")
+    .insert({ empresa_id: empresaId, agendamento_id: agendamentoId, tipo, destino, texto, status: "pendente" })
+    .select("id")
+    .single();
+  if (error) throw error;
+  await enviarAviso(aviso.id);
 }
 
 export async function enviarAviso(avisoId: string) {

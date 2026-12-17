@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { agoraMs } from "@/lib/tempo";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { enviarPeloCanal, type Canal } from "@/lib/atendimento/envio";
 import { formatarDataHora } from "@/lib/agenda/disponibilidade";
@@ -10,7 +10,7 @@ import { Atualizar } from "../../Atualizar";
 
 /** Confere que a conversa é da empresa de quem está logado (pela RLS) antes de usar o cliente admin. */
 async function conversaDaEmpresa(id: string) {
-  await exigirEmpresa();
+  await exigirTela("/painel/conversas");
   const sb = await supabaseUsuario();
   const { data } = await sb
     .from("conversas")
@@ -58,7 +58,7 @@ async function mudarModo(form: FormData) {
 
 export default async function Conversa({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/conversas");
   const c = await conversaDaEmpresa(id);
   if (!c) notFound();
   const sb = await supabaseUsuario();

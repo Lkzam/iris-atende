@@ -2,7 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { opcoesDeHora, TURNOS, turnosDoFormulario } from "@/lib/horarios/turnos";
 import { regrasDeMesa } from "@/lib/mesas/config";
 import { Fechamentos } from "../Fechamentos";
@@ -18,7 +18,7 @@ const esquemaMesa = z.object({
 
 async function adicionar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/mesas");
   const d = esquemaMesa.parse(Object.fromEntries(form));
   const sb = await supabaseUsuario();
   const { error } = await sb.from("mesas").insert({ empresa_id: s.empresaId, ...d });
@@ -29,7 +29,7 @@ async function adicionar(form: FormData) {
 
 async function salvar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/mesas");
   const id = z.uuid().parse(form.get("id"));
   const d = esquemaMesa.parse(Object.fromEntries(form));
   const sb = await supabaseUsuario();
@@ -46,7 +46,7 @@ async function salvar(form: FormData) {
 /** Troca todos os horários de reserva da semana pelos do formulário. */
 async function salvarHorarios(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/mesas");
   const { porDia, diasComErro } = turnosDoFormulario(form);
   if (diasComErro.length) redirect(`/painel/mesas?aviso=horario_invalido&dias=${diasComErro.join(",")}`);
   const linhas = [...porDia].flatMap(([dia, faixas]) =>
@@ -65,7 +65,7 @@ async function salvarHorarios(form: FormData) {
 
 async function salvarRegras(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/mesas");
   const d = z
     .object({
       mesa_duracao_min: z.coerce.number().int().min(30).max(360),
@@ -90,7 +90,7 @@ const AVISOS: Record<string, string> = {
 };
 
 export default async function Mesas({ searchParams }: { searchParams: Promise<{ aviso?: string; dias?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/mesas");
   const sb = await supabaseUsuario();
   const { aviso, dias } = await searchParams;
   const [{ data: mesas }, { data: horarios }, { data: cfg }] = await Promise.all([
@@ -270,7 +270,7 @@ export default async function Mesas({ searchParams }: { searchParams: Promise<{ 
           <p className="sutil" style={{ marginTop: 8 }}>
             <strong>Tempo de mesa</strong>: quanto tempo a reserva segura a mesa (depois disso ela pode ser reservada de novo).{" "}
             <strong>Grupo máximo</strong>: acima disso a IA não reserva e chama a equipe para combinar (juntar mesas, espaço reservado). A
-            antecedência mínima e até quantos dias à frente valem as do <Link href="/painel/fluxo">Mapa do atendimento</Link>.
+            antecedência mínima e até quantos dias à frente valem as do <Link href="/painel/ia">Comportamento da IA</Link>.
           </p>
           <div style={{ marginTop: 12 }}>
             <BotaoEnviar pendente="Salvando...">Salvar regras</BotaoEnviar>

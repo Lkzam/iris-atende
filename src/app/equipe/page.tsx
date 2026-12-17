@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { agoraMs } from "@/lib/tempo";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
 import { areasQueFecham } from "@/lib/fechamentos";
 import { montarDiaDaEquipe, type ColunaDia } from "@/lib/agenda/dia-da-equipe";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Tela da equipe" };
  * Mostra só o primeiro nome do cliente e o serviço (nunca telefone), porque fica à vista.
  */
 export default async function TelaDaEquipe() {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/equipe");
   const sb = await supabaseUsuario();
   const { data: empresa } = await sb.from("empresas").select("fuso").eq("id", s.empresaId).single();
   const fuso = empresa?.fuso ?? "America/Sao_Paulo";

@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
-import Link from "next/link";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
+import { LigarIa } from "../LigarIa";
+import { BlocoConfig } from "../BlocoConfig";
 
 const esquema = z.object({
   nome_assistente: z.string().trim().min(1).max(40),
@@ -19,7 +20,7 @@ const OPCOES_FLUXO = ["pedir_nome", "ia_pode_remarcar", "ia_pode_cancelar"] as c
 
 async function salvar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/ia");
   const d = esquema.parse(Object.fromEntries(form));
   const fluxo = Object.fromEntries(OPCOES_FLUXO.map((k) => [k, form.get(k) === "on"]));
   const sb = await supabaseUsuario();
@@ -28,17 +29,9 @@ async function salvar(form: FormData) {
   revalidatePath("/painel/ia");
 }
 
-async function publicar(form: FormData) {
-  "use server";
-  const s = await exigirEmpresa();
-  const sb = await supabaseUsuario();
-  await sb.from("config_ia").update({ ia_ativa: form.get("ativa") === "true" }).eq("empresa_id", s.empresaId);
-  revalidatePath("/painel/ia");
-  revalidatePath("/painel");
-}
-
-export default async function ConfigIa() {
-  const s = await exigirEmpresa();
+export default async function ConfigIa({ searchParams }: { searchParams: Promise<{ salvo?: string }> }) {
+  const { salvo } = await searchParams;
+  const s = await exigirTela("/painel/ia");
   const sb = await supabaseUsuario();
   const { data: c } = await sb.from("config_ia").select("*").eq("empresa_id", s.empresaId).single();
   if (!c) return null;
@@ -53,25 +46,7 @@ export default async function ConfigIa() {
         </p>
       </div>
 
-      <section className={`aviso ${c.ia_ativa ? "ok" : ""}`}>
-        <form action={publicar} className="linha" style={{ alignItems: "center" }}>
-          <div>
-            {c.ia_ativa ? (
-              <strong>A IA está respondendo os clientes no WhatsApp.</strong>
-            ) : (
-              <>
-                <strong>A IA está desligada.</strong> Teste no <Link href="/painel/simulador">simulador</Link> e ligue quando estiver bom.
-              </>
-            )}
-          </div>
-          <input type="hidden" name="ativa" value={String(!c.ia_ativa)} />
-          <div className="estreito">
-            <button type="submit" className={c.ia_ativa ? "perigo" : ""}>
-              {c.ia_ativa ? "Desligar IA" : "Ligar IA"}
-            </button>
-          </div>
-        </form>
-      </section>
+      <LigarIa ativa={Boolean(c.ia_ativa)} />
 
       <form action={salvar} className="cartao">
         <div className="linha">
@@ -101,8 +76,7 @@ export default async function ConfigIa() {
         <h2 style={{ marginTop: 18 }}>Fluxo do atendimento</h2>
         <p className="sutil">
           Como a conversa anda: o cliente pergunta → a IA mostra serviços e preços → consulta horários livres → confirma o resumo com o
-          cliente → agenda → você recebe o aviso no WhatsApp. Estas opções são aplicadas pelo sistema, não só pela IA.{" "}
-          <Link href="/painel/fluxo">Ver no mapa do atendimento</Link>
+          cliente → agenda → você recebe o aviso no WhatsApp. Estas opções são aplicadas pelo sistema, não só pela IA.
         </p>
         <label style={{ fontWeight: 400 }}>
           <input type="checkbox" name="pedir_nome" defaultChecked={c.pedir_nome} /> Pedir o nome do cliente antes de agendar
@@ -147,6 +121,8 @@ export default async function ConfigIa() {
           <button type="submit">Salvar</button>
         </div>
       </form>
+
+      <BlocoConfig id="lembrete" config={c} voltar="/painel/ia" salvo={salvo === "lembrete"} />
     </>
   );
 }

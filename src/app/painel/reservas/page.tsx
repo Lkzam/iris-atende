@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DateTime } from "luxon";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sha256 } from "@/lib/cripto";
 import { centavosEmReais, dataCurta, noitesEntre, ocupacaoPorDia, valoresDaReserva } from "@/lib/reservas/regras";
@@ -17,7 +17,7 @@ const DIAS_NA_GRADE = 21;
 
 /** A reserva é da empresa de quem está logado? (checado pela RLS antes de usar o cliente admin) */
 async function reservaDaEmpresa(id: string) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/reservas");
   const sb = await supabaseUsuario();
   const { data } = await sb
     .from("reservas")
@@ -72,7 +72,7 @@ async function marcar(form: FormData) {
 /** Reserva feita por telefone, balcão ou outro site: ocupa o quarto do mesmo jeito (passa pela mesma trava). */
 async function reservaManual(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/reservas");
   const d = z
     .object({
       quarto_id: z.uuid(),
@@ -139,7 +139,7 @@ const SELO: Record<string, { classe: string; texto: string }> = {
 };
 
 export default async function Reservas({ searchParams }: { searchParams: Promise<{ de?: string; aviso?: string; noites?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/reservas");
   const sb = await supabaseUsuario();
   const { de, aviso, noites } = await searchParams;
   const { data: empresa } = await sb.from("empresas").select("fuso").eq("id", s.empresaId).single();

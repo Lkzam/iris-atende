@@ -1,4 +1,5 @@
 import "server-only";
+import { ehPlano, temModulo } from "@/lib/acesso";
 import Anthropic from "@anthropic-ai/sdk";
 import { env } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -75,7 +76,7 @@ export async function processarConversa(
       const { data: conversa } = await sb
         .from("conversas")
         .select(
-          "id, empresa_id, cliente_id, modo, pausada_ate, aviso_automacao_enviado, ia_falhas, ia_proxima_tentativa, canais(id, empresa_id, tipo, instancia, status, numero), clientes(nome, telefone), empresas(nome, nicho, fuso, endereco, config_ia(*))",
+          "id, empresa_id, cliente_id, modo, pausada_ate, aviso_automacao_enviado, ia_falhas, ia_proxima_tentativa, canais(id, empresa_id, tipo, instancia, status, numero), clientes(nome, telefone), empresas(nome, nicho, fuso, endereco, plano, config_ia(*))",
         )
         .eq("id", conversaId)
         .single();
@@ -114,8 +115,11 @@ export async function processarConversa(
         nicho: ContextoConversa["nicho"];
         fuso: string;
         endereco: string | null;
+        plano: string | null;
         config_ia: Record<string, unknown> | Record<string, unknown>[] | null;
       };
+      // Reservas (quartos e mesas) só entram para a IA se o plano tem o módulo de reservas.
+      const planoComReservas = temModulo(ehPlano(empresa.plano) ? empresa.plano : null, "reservas");
       const cfg = (Array.isArray(empresa.config_ia) ? empresa.config_ia[0] : empresa.config_ia) ?? {};
       const simulacao = canal.tipo === "simulador";
 
@@ -184,14 +188,14 @@ A IA respondeu ${LIMITE_RESPOSTAS_POR_HORA} vezes em 1 hora e foi pausada nesta 
         .select("id", { count: "exact", head: true })
         .eq("empresa_id", conversa.empresa_id)
         .eq("ativo", true);
-      const hospedagem = (quartosAtivos ?? 0) > 0 ? regrasDeHospedagem(cfg) : null;
+      const hospedagem = planoComReservas && (quartosAtivos ?? 0) > 0 ? regrasDeHospedagem(cfg) : null;
       // Reserva de mesa: só se a empresa tem mesas ativas cadastradas.
       const { count: mesasAtivas } = await sb
         .from("mesas")
         .select("id", { count: "exact", head: true })
         .eq("empresa_id", conversa.empresa_id)
         .eq("ativo", true);
-      const mesas = (mesasAtivas ?? 0) > 0 ? regrasDeMesa(cfg) : null;
+      const mesas = planoComReservas && (mesasAtivas ?? 0) > 0 ? regrasDeMesa(cfg) : null;
 
       const contexto: ContextoConversa = {
         empresaId: conversa.empresa_id,

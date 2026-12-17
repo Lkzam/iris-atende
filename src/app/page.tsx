@@ -88,7 +88,7 @@ const RECURSOS = [
   },
   {
     titulo: "Relatório do mês",
-    texto: "Agendamentos, faltas, faturamento estimado, serviços e horários mais procurados.",
+    texto: "Agendamentos, faltas, mensagens atendidas pela IA, serviços e horários mais procurados.",
   },
 ];
 

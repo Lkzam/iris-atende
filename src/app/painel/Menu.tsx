@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icone, type NomeIcone } from "./Icone";
+import { podeAbrir, type Acesso } from "@/lib/acesso";
 
-type Item = { href: string; nome: string; icone: NomeIcone; soDono?: boolean; };
+type Item = { href: string; nome: string; icone: NomeIcone };
 
 const GRUPOS: { titulo: string; itens: Item[] }[] = [
   {
@@ -21,7 +22,6 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
     itens: [
       { href: "/painel/servicos", nome: "Serviços", icone: "servicos" },
       { href: "/painel/profissionais", nome: "Profissionais e horários", icone: "profissionais" },
-      { href: "/painel/fluxo", nome: "Mapa do atendimento", icone: "fluxo" },
       { href: "/painel/ia", nome: "Comportamento da IA", icone: "ia" },
       { href: "/painel/simulador", nome: "Testar a IA", icone: "simulador" },
     ],
@@ -40,7 +40,7 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
     itens: [
       { href: "/painel/conexoes", nome: "WhatsApp e Google", icone: "conexoes" },
       { href: "/painel/empresa", nome: "Dados da empresa", icone: "empresa" },
-      { href: "/painel/usuarios", nome: "Usuários", icone: "usuarios", soDono: true },
+      { href: "/painel/usuarios", nome: "Usuários", icone: "usuarios" },
       { href: "/painel/assinatura", nome: "Assinatura", icone: "assinatura" },
     ],
   },
@@ -50,17 +50,19 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
   },
 ];
 
-/** Menu lateral: marca a página atual (aria-current) para a pessoa saber onde está. */
-export function Menu({ alertas = 0, dono = false }: { alertas?: number; dono?: boolean }) {
+/** Menu lateral: só as telas do plano e liberadas para o usuário; marca a página atual (aria-current). */
+export function Menu({ alertas = 0, acesso }: { alertas?: number; acesso: Acesso }) {
   const caminho = usePathname();
   // "/painel/reservas" não pode acender junto com "/painel/reservas-mesa": compara o caminho inteiro ou uma subpágina.
   const ativo = (href: string) => caminho === href || (href !== "/painel" && caminho.startsWith(`${href}/`));
   return (
     <>
-      {GRUPOS.map((g) => (
+      {GRUPOS.map((g) => ({ ...g, itens: g.itens.filter((m) => podeAbrir(acesso, m.href)) }))
+        .filter((g) => g.itens.length > 0)
+        .map((g) => (
         <div className="grupo-menu" key={g.titulo}>
           <span className="titulo-grupo">{g.titulo}</span>
-          {g.itens.filter((m) => dono || !m.soDono).map((m) => (
+          {g.itens.map((m) => (
             <Link key={m.href} href={m.href} title={m.nome} aria-current={ativo(m.href) ? "page" : undefined}>
               <Icone nome={m.icone} />
               <span className="rotulo">{m.nome}</span>

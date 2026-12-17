@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { DateTime } from "luxon";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sha256 } from "@/lib/cripto";
 import { agoraMs } from "@/lib/tempo";
@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * a mesma função da IA: horário ocupado não entra, e reenviar o mesmo formulário não duplica (chave = lote + horário).
  */
 export async function criarAgendamentoManual(_: EstadoNovo, form: FormData): Promise<EstadoNovo> {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/agenda");
   const sb = await supabaseUsuario();
   const campo = (n: string) => String(form.get(n) ?? "").trim();
 

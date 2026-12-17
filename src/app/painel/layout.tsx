@@ -11,6 +11,8 @@ import { EMAIL_SUPORTE } from "@/lib/suporte";
 import { cookies } from "next/headers";
 import { BotaoLateral } from "./BotaoLateral";
 import { Icone } from "./Icone";
+import { TituloAlertas } from "./TituloAlertas";
+import { podeAbrir, type Acesso } from "@/lib/acesso";
 import { AbasCelular, BotaoMenuCelular, FecharMenuCelular } from "./MenuCelular";
 
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
@@ -42,6 +44,8 @@ export default async function LayoutPainel({ children }: { children: React.React
   const total = abertos?.length ?? 0;
   const altas = (abertos ?? []).filter((a) => a.prioridade === "alta").length;
   const recolhida = (await cookies()).get("lateral")?.value === "recolhida";
+  const acesso: Acesso = { papel: sessao.papel, telas: sessao.telas, plano: sessao.plano };
+  const veAlertas = podeAbrir(acesso, "/painel/alertas");
   return (
     <div className="casca" data-lateral={recolhida ? "recolhida" : "aberta"} data-menu="fechado">
       <header className="topo-celular">
@@ -60,11 +64,13 @@ export default async function LayoutPainel({ children }: { children: React.React
           </div>
           <div className="empresa">{sessao.empresaNome}</div>
         </div>
-        <Link href="/equipe" className="botao atalho-equipe" target="_blank" title="Tela da equipe">
-          <Icone nome="equipe" />
-          <span className="rotulo">Tela da equipe ↗</span>
-        </Link>
-        <Menu alertas={total} dono={sessao.papel === "dono"} />
+        {podeAbrir(acesso, "/equipe") && (
+          <Link href="/equipe" className="botao atalho-equipe" target="_blank" title="Tela da equipe">
+            <Icone nome="equipe" />
+            <span className="rotulo">Tela da equipe ↗</span>
+          </Link>
+        )}
+        <Menu alertas={total} acesso={acesso} />
         <div className="suporte-lateral">
           <span>Dúvidas, erros ou contato:</span>
           <a href={`mailto:${EMAIL_SUPORTE}`}>{EMAIL_SUPORTE}</a>
@@ -84,9 +90,11 @@ export default async function LayoutPainel({ children }: { children: React.React
             A IA não está respondendo os clientes. Conectar de novo →
           </Link>
         )}
-        {altas > 0 && (
-          <Link href="/painel/alertas" className="faixa-alerta" role="status">
-            ⚠️ {altas === 1 ? "1 atendimento de prioridade alta" : `${altas} atendimentos de prioridade alta`} esperando a equipe. Ver alertas →
+        {total > 0 && veAlertas && (
+          // Fica em todas as telas enquanto houver alerta aberto: são clientes esperando uma pessoa.
+          <Link href="/painel/alertas" className={altas > 0 ? "faixa-alerta" : "faixa-aviso"} role="status">
+            ⚠️ {total === 1 ? "1 atendimento precisa" : `${total} atendimentos precisam`} de uma pessoa da equipe
+            {altas > 0 ? ` (${altas} de prioridade alta)` : ""}. Resolver agora →
           </Link>
         )}
         {avisoAssinatura && (
@@ -115,7 +123,8 @@ export default async function LayoutPainel({ children }: { children: React.React
           children
         )}
       </main>
-      <AbasCelular alertas={total} />
+      <AbasCelular alertas={total} acesso={acesso} />
+      <TituloAlertas total={veAlertas ? total : 0} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { agoraMs } from "@/lib/tempo";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DateTime } from "luxon";
 import { formatarHorario } from "@/lib/agenda/disponibilidade";
@@ -11,7 +11,7 @@ import { enviarAviso } from "@/lib/atendimento/avisos";
 
 /** O agendamento é da empresa de quem está logado? (checado pela RLS antes de usar o cliente admin) */
 async function agendamentoDaEmpresa(id: string) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/agenda");
   const sb = await supabaseUsuario();
   const { data } = await sb.from("agendamentos").select("id, status").eq("id", id).eq("empresa_id", s.empresaId).maybeSingle();
   return data ? { ...data, empresaId: s.empresaId } : null;
@@ -39,7 +39,7 @@ async function marcar(form: FormData) {
 /** Pix pela conversa: o dono confere no app do banco e marca aqui (ou desfaz). */
 async function pixRecebido(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/agenda");
   const sb = await supabaseUsuario();
   const { data: a } = await sb
     .from("agendamentos")
@@ -65,7 +65,7 @@ async function pixRecebido(form: FormData) {
 
 async function reenviar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/agenda");
   const sb = await supabaseUsuario();
   const { data } = await sb.from("notificacoes").select("id").eq("id", String(form.get("id"))).eq("empresa_id", s.empresaId).maybeSingle();
   if (data) await enviarAviso(data.id);
@@ -80,7 +80,7 @@ const SELO: Record<string, { classe: string; texto: string }> = {
 };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/agenda");
   const { dias } = await searchParams;
   const janela = Math.min(Math.max(Number(dias) || 14, 1), 90);
   const sb = await supabaseUsuario();

@@ -2,10 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { exigirDono, exigirEmpresa } from "@/lib/supabase/servidor";
+import { exigirTela, exigirDono } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { temEnv } from "@/lib/env";
-import { cancelarAssinatura, criarAssinatura, criarCliente } from "@/lib/assinatura/asaas";
+import { atualizarValor, cancelarAssinatura, criarAssinatura, criarCliente } from "@/lib/assinatura/asaas";
+import { ehPlano } from "@/lib/acesso";
 import { sincronizarPagamentos } from "@/lib/assinatura/servidor";
 
 export interface EstadoAssinar {
@@ -27,7 +28,7 @@ const dadosCobranca = z.object({
 
 /** Cria o cliente e a assinatura no Asaas (uma vez) e manda para a página de pagamento. */
 export async function assinar(_: EstadoAssinar, form: FormData): Promise<EstadoAssinar> {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/assinatura");
   if (!temEnv("ASAAS_API_KEY")) return { erro: "A cobrança ainda não está ligada no servidor. Fale com o suporte." };
   const d = dadosCobranca.safeParse(Object.fromEntries(form));
   if (!d.success) return { erro: d.error.issues[0].message };
@@ -63,7 +64,7 @@ export async function assinar(_: EstadoAssinar, form: FormData): Promise<EstadoA
 
 /** "Já paguei": confere no Asaas agora, sem esperar o webhook. */
 export async function jaPaguei() {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/assinatura");
   let r: { novos: number } = { novos: 0 };
   try {
     r = await sincronizarPagamentos(s.empresaId);
@@ -94,4 +95,30 @@ export async function cancelarMinhaAssinatura() {
     .eq("asaas_subscription_id", a.asaas_subscription_id);
   revalidatePath("/painel", "layout");
   redirect("/painel/assinatura?cancelada=1");
+}
+
+/** Troca o plano (Serviços, Reservas, Completo): muda as telas e o valor da assinatura juntos. Só o dono. */
+export async function trocarPlano(form: FormData) {
+  const s = await exigirDono();
+  const plano = form.get("plano");
+  if (!ehPlano(plano)) redirect("/painel/assinatura?plano=erro");
+  const sb = supabaseAdmin();
+  const { data: valor, error } = await sb.rpc("definir_plano", { p_empresa: s.empresaId, p_plano: plano });
+  if (error) {
+    console.error("[assinatura] trocar plano", error);
+    redirect("/painel/assinatura?plano=erro");
+  }
+  // Assinatura já criada no Asaas: as próximas cobranças (e a que está em aberto) passam a ter o valor novo.
+  const { data: a } = await sb.from("assinaturas").select("asaas_subscription_id, isenta").eq("empresa_id", s.empresaId).single();
+  let avisoAsaas = false;
+  if (a?.asaas_subscription_id && !a.isenta && temEnv("ASAAS_API_KEY")) {
+    try {
+      await atualizarValor(a.asaas_subscription_id, Number(valor) / 100);
+    } catch (e) {
+      console.error("[assinatura] atualizar valor no Asaas", e);
+      avisoAsaas = true;
+    }
+  }
+  revalidatePath("/painel", "layout");
+  redirect(`/painel/assinatura?plano=${avisoAsaas ? "asaas" : "ok"}`);
 }

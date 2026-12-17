@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { formatarPreco } from "@/lib/atendimento/formatos";
 import { BotaoExcluir } from "./BotaoExcluir";
 
@@ -21,7 +21,7 @@ function centavos(preco?: string): number | null {
 
 async function adicionar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/servicos");
   const d = esquema.parse(Object.fromEntries(form));
   const preco_centavos = d.tipo_preco === "sob_orcamento" ? null : centavos(d.preco);
   if (d.tipo_preco !== "sob_orcamento" && preco_centavos === null) throw new Error("Informe o preço.");
@@ -44,7 +44,7 @@ async function adicionar(form: FormData) {
 
 async function alternarAtivo(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/servicos");
   const sb = await supabaseUsuario();
   await sb
     .from("servicos")
@@ -60,7 +60,7 @@ async function alternarAtivo(form: FormData) {
  */
 async function excluir(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/servicos");
   const sb = await supabaseUsuario();
   const id = String(form.get("id"));
   const { error } = await sb.from("servicos").delete().eq("empresa_id", s.empresaId).eq("id", id);
@@ -83,7 +83,7 @@ const AVISOS: Record<string, { classe: string; texto: string }> = {
 };
 
 export default async function Servicos({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/servicos");
   const sb = await supabaseUsuario();
   const { aviso } = await searchParams;
   const { data: todos } = await sb.from("servicos").select("*").eq("empresa_id", s.empresaId).order("nome");

@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { DateTime } from "luxon";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { agoraMs } from "@/lib/tempo";
 import { FormNovoAgendamento } from "./Form";
 
 export const metadata: Metadata = { title: "Novo agendamento" };
 
 export default async function NovoAgendamento() {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/agenda");
   const sb = await supabaseUsuario();
   const [{ data: servicos }, { data: profissionais }, { data: vinculos }, { data: empresa }] = await Promise.all([
     sb.from("servicos").select("id, nome, duracao_min").eq("empresa_id", s.empresaId).eq("ativo", true).order("nome"),

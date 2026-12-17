@@ -86,7 +86,20 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   sempre 'agenda' (gatilho). Quartos fechados entram em `reserva_noites_lotadas` (trava) e o código avisa "fechado" antes; mesas pelo `mesa_impedimento`.
   Telas Quartos e Mesas programam dias inteiros (`Fechamentos.tsx`); "Todos" em Profissionais escolhe a área.
 - **Chave de idempotência** (`src/lib/atendimento/chave.ts`): se cair num registro cancelado, deriva outra chave (cancelar e pedir igual de novo).
-- **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`).
+- **Relatório do mês** (`/painel/relatorio`, contas puras em `src/lib/relatorio/mes.ts`): só números do atendimento
+  (agendamentos, faltas, mensagens recebidas, respostas da IA, alertas, lembretes). Sem faturamento, de propósito (decisão do usuário).
+- **Planos por ramo** (migração 0016, `src/lib/acesso.ts`): `empresas.plano` = servicos/reservas/completo. Um módulo usa
+  `cobranca_config.valor_mensal_centavos`; completo usa `valor_completo_centavos`. Só o servidor troca (`definir_plano`, muda plano
+  e valor juntos; Asaas via `atualizarValor`). Escolhido no cadastro, trocado em Assinatura (só o dono). O plano esconde telas
+  (`podeAbrir`) e tira quartos/mesas da IA (worker).
+- **Permissão por tela** (migração 0016): `membros.telas` = grupos (`GRUPOS` em `acesso.ts`), null = todas; dono vê tudo.
+  Cada página e cada server action chamam `exigirTela(rota)` (action pode ser chamada de qualquer rota). Limite conhecido:
+  a RLS ainda é por empresa, não por tela (quem tem login lê os dados da empresa pela API do Supabase).
+- **Aviso ao profissional**: `profissionais.whatsapp_aviso` (opcional); `avisarEmpresa` manda o mesmo aviso do agendamento
+  para ele (outra linha em `notificacoes`, a varredura reenvia). Sem custo de IA.
+- **Mapa do atendimento saiu** (12/2026): `/painel/fluxo` redireciona; Pix em Dados da empresa e lembrete em Comportamento da IA
+  (`BlocoConfig` + `src/lib/configuracao/campos.ts`). Ligar a IA (`LigarIa.tsx`, Início e IA) exige WhatsApp conectado.
+  Alerta aberto = faixa em todas as telas + número na aba (`TituloAlertas.tsx`, relê o painel a cada minuto).
 - **Agendamento pela equipe** (`/painel/agenda/novo`, contas puras em `src/lib/agenda/manual.ts`): cliente que ligou ou vinha
   de outra agenda, com repetição (semanal/quinzenal/4 semanas, até 26 vezes). Cada ocorrência = `criar_agendamento` com
   `origem 'painel'`, sem conversa; chave = lote do formulário + horário (reenviar não duplica); ocupado fica de fora e é listado.

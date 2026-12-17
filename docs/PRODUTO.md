@@ -88,6 +88,6 @@ agenda e no Google Agenda → lembrete no dia anterior, cliente confirma → pai
 
 ## Telas para capturar
 - `/` landing page
-- `/painel` (início com passos), `/painel/conversas`, `/painel/agenda`, `/painel/alertas`, `/painel/relatorio`, `/painel/fluxo` (mapa do atendimento)
+- `/painel` (início com passos), `/painel/conversas`, `/painel/agenda`, `/painel/alertas`, `/painel/relatorio`
 - `/painel/simulador`
 - `/equipe` (tela da equipe para TV)

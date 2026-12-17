@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { iaLiberadaParaEmpresa, tetoDaEmpresa } from "@/lib/assinatura/servidor";
-import { exigirEmpresa } from "@/lib/supabase/servidor";
+import { exigirTela } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { segredoAleatorio, sha256 } from "@/lib/cripto";
 import { redirect } from "next/navigation";
@@ -51,7 +51,7 @@ async function conversaDeTeste(empresaId: string) {
 
 async function enviar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/simulador");
   const texto = String(form.get("texto") ?? "").trim().slice(0, 2000);
   if (!texto) return;
   if (await simuladorNoLimite(s.empresaId)) redirect("/painel/simulador?limite=1");
@@ -74,13 +74,13 @@ async function enviar(form: FormData) {
 
 async function recomecar() {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/simulador");
   await supabaseAdmin().from("canais").delete().eq("instancia", `sim-${s.empresaId}`).eq("empresa_id", s.empresaId);
   revalidatePath("/painel/simulador");
 }
 
 export default async function Simulador({ searchParams }: { searchParams: Promise<{ limite?: string; teto?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/simulador");
   const { limite, teto } = await searchParams;
   const sb = supabaseAdmin();
   const { data: canal } = await sb.from("canais").select("id").eq("instancia", `sim-${s.empresaId}`).eq("empresa_id", s.empresaId).maybeSingle();

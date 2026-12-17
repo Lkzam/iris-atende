@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ehPasso, lerCampos, PASSOS } from "@/app/painel/fluxo/passos";
+import { ehPasso, lerCampos, PASSOS } from "@/lib/configuracao/campos";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -7,7 +7,7 @@ const form = (o: Record<string, string>) => {
   return f;
 };
 
-describe("mapa do atendimento: o que cada bloco salva", () => {
+describe("configurações da IA: o que cada bloco salva", () => {
   it("só aceita ids de passos conhecidos", () => {
     expect(ehPasso("cancelar")).toBe(true);
     expect(ehPasso("__proto__")).toBe(false);

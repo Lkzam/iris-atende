@@ -2,7 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { centavosEmReais } from "@/lib/reservas/regras";
 import { regrasDeHospedagem } from "@/lib/reservas/config";
 import { Fechamentos } from "../Fechamentos";
@@ -24,7 +24,7 @@ const esquemaQuarto = z.object({
 
 async function adicionar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/quartos");
   const d = esquemaQuarto.parse(Object.fromEntries(form));
   const sb = await supabaseUsuario();
   const { error } = await sb.from("quartos").insert({
@@ -42,7 +42,7 @@ async function adicionar(form: FormData) {
 
 async function salvar(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/quartos");
   const id = z.uuid().parse(form.get("id"));
   const d = esquemaQuarto.parse(Object.fromEntries(form));
   const sb = await supabaseUsuario();
@@ -65,7 +65,7 @@ async function salvar(form: FormData) {
 
 async function salvarRegras(form: FormData) {
   "use server";
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/quartos");
   const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
   const d = z
     .object({
@@ -98,12 +98,12 @@ const AVISOS: Record<string, { classe: string; texto: string }> = {
   noites: { classe: "erro", texto: "O máximo de noites precisa ser igual ou maior que o mínimo." },
   sem_pix: {
     classe: "erro",
-    texto: "Para cobrar sinal, cadastre antes a chave Pix em Mapa do atendimento → Pagamento. As regras não foram salvas.",
+    texto: "Para cobrar sinal, cadastre antes a chave Pix em Dados da empresa → Pagamento. As regras não foram salvas.",
   },
 };
 
 export default async function Quartos({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/quartos");
   const sb = await supabaseUsuario();
   const { aviso } = await searchParams;
   const [{ data: quartos }, { data: cfg }] = await Promise.all([
@@ -243,7 +243,7 @@ export default async function Quartos({ searchParams }: { searchParams: Promise<
             {!temPix && (
               <>
                 {" "}
-                <strong>Para usar sinal, cadastre a chave Pix em <Link href="/painel/fluxo">Mapa do atendimento</Link>.</strong>
+                <strong>Para usar sinal, cadastre a chave Pix em <Link href="/painel/empresa#bloco-pagamento">Dados da empresa</Link>.</strong>
               </>
             )}
           </p>

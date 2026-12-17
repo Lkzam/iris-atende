@@ -59,7 +59,7 @@ Rodando em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de 
 | --- | --- |
 | Tira dúvidas de serviços, preços e horários, 24 h | Conversas em tempo real; assume quando quiser e a IA pausa |
 | Oferece horários livres e marca na hora | Agenda por profissional + sincronia com o Google Agenda |
-| Remarca e cancela dentro das regras da empresa | Mapa do atendimento: fluxo visual com blocos editáveis |
+| Remarca e cancela dentro das regras da empresa | Planos por ramo (serviços, reservas ou os dois) e acesso por tela para cada usuário |
 | Escolhe Pix pela conversa ou pagar no local | Alertas por prioridade (reclamação, cobrança, pedido de pessoa) |
 | Recebe lembrete e confirma presença respondendo | Simulador para testar a IA antes de ligar no WhatsApp |
 | É avisado que o atendimento é automatizado (LGPD) | Relatório do mês, tela da equipe para TV, até 10 logins |
@@ -74,10 +74,6 @@ Rodando em [iris-atende.vercel.app](https://iris-atende.vercel.app), testado de 
 **Testar a IA:** a resposta e a classificação em JSON da mensagem "fui cobrado duas vezes"
 
 ![Simulador: resposta da IA e classificação em JSON](docs/img/simulador.png)
-
-**Mapa do atendimento:** o caminho da conversa, com blocos editáveis pela empresa
-
-![Mapa do atendimento](docs/img/fluxo.png)
 
 | Início (primeiros passos) | Alertas e assuntos (por prioridade) |
 | --- | --- |
@@ -214,7 +210,7 @@ As funções de métrica são puras e testadas (`tests/unit/metricas.test.ts`).
 
 ### Como a empresa recebe pelo Pix?
 
-Opcional, por empresa, em *Mapa do atendimento → Forma de pagamento*. Ligado, a IA pergunta antes de agendar se o cliente
+Opcional, por empresa, em *Dados da empresa → Forma de pagamento*. Ligado, a IA pergunta antes de agendar se o cliente
 prefere **Pix agora pela conversa ou pagar no local**. Com Pix, ela manda a chave cadastrada (com o titular e o valor) e pede
 o comprovante. A escolha fica no agendamento e aparece na agenda, no aviso à equipe e no evento do Google.
 A IA **nunca confirma que recebeu um pagamento** (ela não vê a conta), e problema com cobrança vira alerta financeiro.

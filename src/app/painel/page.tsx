@@ -6,8 +6,11 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { formatarDataHora } from "@/lib/agenda/disponibilidade";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
 import { DateTime } from "luxon";
+import { LigarIa } from "./LigarIa";
+import { podeAbrir, temModulo } from "@/lib/acesso";
 
-export default async function Inicio() {
+export default async function Inicio({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+  const { aviso } = await searchParams;
   const s = await exigirEmpresa();
   const sb = await supabaseUsuario();
   const agora = new Date().toISOString();
@@ -29,7 +32,8 @@ export default async function Inicio() {
     sb.from("quartos").select("id", { count: "exact", head: true }).eq("empresa_id", s.empresaId).eq("ativo", true),
     sb.from("mesas").select("id", { count: "exact", head: true }).eq("empresa_id", s.empresaId).eq("ativo", true),
   ]);
-  const pousada = empresa.data?.nicho === "pousada";
+  const comServicos = temModulo(s.plano, "servicos");
+  const comReservas = temModulo(s.plano, "reservas");
   const restaurante = empresa.data?.nicho === "restaurante";
 
   const fuso = empresa.data?.fuso ?? "America/Sao_Paulo";
@@ -37,14 +41,19 @@ export default async function Inicio() {
   const passos = [
     { feito: whatsapp, texto: "Conectar o WhatsApp da empresa", link: "/painel/conexoes" },
     { feito: Boolean(google.data), texto: "Conectar o Google Agenda (opcional, recomendado)", link: "/painel/conexoes" },
-    pousada
-      ? { feito: (quartos.count ?? 0) > 0, texto: "Conferir os quartos, diárias e regras de check-in", link: "/painel/quartos" }
-      : restaurante
-      ? { feito: (mesas.count ?? 0) > 0, texto: "Conferir as mesas e os horários de reserva", link: "/painel/mesas" }
-      : { feito: (servicos.count ?? 0) > 0, texto: "Cadastrar serviços e preços", link: "/painel/servicos" },
+    ...(comServicos ? [{ feito: (servicos.count ?? 0) > 0, texto: "Cadastrar serviços e preços", link: "/painel/servicos" }] : []),
+    ...(comReservas
+      ? [
+          restaurante
+            ? { feito: (mesas.count ?? 0) > 0, texto: "Conferir as mesas e os horários de reserva", link: "/painel/mesas" }
+            : { feito: (quartos.count ?? 0) + (mesas.count ?? 0) > 0, texto: "Cadastrar os quartos ou as mesas", link: "/painel/quartos" },
+        ]
+      : []),
     { feito: Boolean(empresa.data?.telefone_aviso), texto: "Informar o WhatsApp que recebe os avisos", link: "/painel/empresa" },
     { feito: Boolean(config.data?.ia_ativa), texto: "Testar e ligar a IA", link: "/painel/ia" },
   ];
+  // Primeiros passos: só os que esta pessoa consegue abrir (o dono vê todos).
+  const meusPassos = passos.filter((p) => podeAbrir(s, p.link));
   const proximos = (agendamentos.data ?? [])
     .map((a) => ({ ...a, inicio: lerPeriodo(a.periodo as string).inicio }))
     .sort((x, y) => x.inicio.getTime() - y.inicio.getTime())
@@ -52,7 +61,7 @@ export default async function Inicio() {
 
   const local = DateTime.fromMillis(agoraMs(), { zone: fuso }).setLocale("pt-BR");
   const saudacao = local.hour < 12 ? "Bom dia" : local.hour < 18 ? "Boa tarde" : "Boa noite";
-  const feitos = passos.filter((p) => p.feito).length;
+  const feitos = meusPassos.filter((p) => p.feito).length;
 
   return (
     <>
@@ -63,10 +72,20 @@ export default async function Inicio() {
             <span className="primeira-maiuscula">{local.toFormat("cccc, d 'de' LLLL")}</span> · {s.empresaNome}
           </p>
         </div>
-        <Link href="/equipe" className="botao secundario" target="_blank">
-          Abrir tela da equipe ↗
-        </Link>
+        {podeAbrir(s, "/equipe") && (
+          <Link href="/equipe" className="botao secundario" target="_blank">
+            Abrir tela da equipe ↗
+          </Link>
+        )}
       </div>
+
+      {aviso === "sem_acesso" && (
+        <div className="aviso" role="alert">
+          Você não tem acesso a essa tela, ou ela não faz parte do plano da empresa. Fale com o dono da conta.
+        </div>
+      )}
+
+      {podeAbrir(s, "/painel/ia") && <LigarIa ativa={Boolean(config.data?.ia_ativa)} />}
 
       {(avisos.data ?? []).length > 0 && (
         <div className="aviso erro">
@@ -76,17 +95,17 @@ export default async function Inicio() {
       )}
 
       <div className="grade">
-        {feitos < passos.length && (
+        {meusPassos.length > 0 && feitos < meusPassos.length && (
           <section className="cartao">
             <h2>Primeiros passos</h2>
             <p className="sutil">
-              {feitos} de {passos.length} concluídos
+              {feitos} de {meusPassos.length} concluídos
             </p>
             <div className="progresso" aria-hidden="true">
-              <span style={{ width: `${Math.round((feitos / passos.length) * 100)}%` }} />
+              <span style={{ width: `${Math.round((feitos / meusPassos.length) * 100)}%` }} />
             </div>
             <ul className="passos">
-              {passos.map((p) => (
+              {meusPassos.map((p) => (
                 <li key={p.texto} className={p.feito ? "feito" : ""}>
                   <Link href={p.link}>
                     <span className="marcador" aria-label={p.feito ? "feito" : "falta"}>
@@ -100,6 +119,7 @@ export default async function Inicio() {
           </section>
         )}
 
+        {podeAbrir(s, "/painel/agenda") && (
         <section className="cartao">
           <h2>Próximos agendamentos</h2>
           {proximos.length === 0 ? (
@@ -126,6 +146,7 @@ export default async function Inicio() {
             </table>
           )}
         </section>
+        )}
         <section className="cartao">
           <h2>Precisa de ajuda?</h2>
           <p className="sutil">

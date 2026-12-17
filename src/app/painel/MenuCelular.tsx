@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icone, type NomeIcone } from "./Icone";
+import { podeAbrir, type Acesso } from "@/lib/acesso";
 
 // Celular: o menu lateral vira uma gaveta que abre por cima do conteúdo. O estado fica em `data-menu` na .casca
 // (o CSS desliza a gaveta) e qualquer botão abre/fecha disparando o evento "menu-celular".
@@ -69,13 +70,13 @@ const ABAS: { href: string; nome: string; icone: NomeIcone }[] = [
 ];
 
 /** Barra fixa embaixo (alcance do polegar) com as telas do dia a dia e o botão do menu completo. */
-export function AbasCelular({ alertas = 0 }: { alertas?: number }) {
+export function AbasCelular({ alertas = 0, acesso }: { alertas?: number; acesso: Acesso }) {
   const caminho = usePathname();
   const aberto = useMenuAberto();
   const ativo = (href: string) => caminho === href || (href !== "/painel" && caminho.startsWith(`${href}/`));
   return (
     <nav className="abas-celular" aria-label="Atalhos">
-      {ABAS.map((a) => (
+      {ABAS.filter((a) => podeAbrir(acesso, a.href)).map((a) => (
         <Link key={a.href} href={a.href} aria-current={ativo(a.href) ? "page" : undefined}>
           <span className="abas-icone">
             <Icone nome={a.icone} />

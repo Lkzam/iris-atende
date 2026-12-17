@@ -1,12 +1,10 @@
 import { DateTime } from "luxon";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
 import { limitesDoMes, relatorioDoMes, type AgendamentoDoMes, type Contagem } from "@/lib/relatorio/mes";
 
 export const metadata = { title: "Relatório do mês · Iris Atende" };
 
-const REAIS = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const reais = (centavos: number) => REAIS.format(centavos / 100);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 
@@ -30,10 +28,10 @@ function Barras({ itens }: { itens: { nome: string; quantidade: number; extra?: 
   );
 }
 
-const comValor = (lista: Contagem[]) => lista.slice(0, 8).map((c) => ({ nome: c.nome, quantidade: c.quantidade, extra: reais(c.centavos) }));
+const contagens = (lista: Contagem[]) => lista.slice(0, 8).map((c) => ({ nome: c.nome, quantidade: c.quantidade }));
 
 export default async function Relatorio({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/relatorio");
   const { mes } = await searchParams;
   const sb = await supabaseUsuario();
   const { data: empresa } = await sb.from("empresas").select("fuso").eq("id", s.empresaId).single();
@@ -41,7 +39,7 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
   const agora = new Date();
   const { inicio, fim, chave } = limitesDoMes(mes, fuso, agora);
 
-  const [{ data: agendamentos }, respostas, clientesNovos] = await Promise.all([
+  const [{ data: agendamentos }, respostas, clientesNovos, recebidas, alertas] = await Promise.all([
     sb
       .from("agendamentos")
       .select(
@@ -62,6 +60,20 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
       .from("clientes")
       .select("id", { count: "exact", head: true })
       .eq("empresa_id", s.empresaId)
+      .gte("criado_em", inicio.toISOString())
+      .lt("criado_em", fim.toISOString()),
+    sb
+      .from("mensagens")
+      .select("id", { count: "exact", head: true })
+      .eq("empresa_id", s.empresaId)
+      .eq("autor", "cliente")
+      .gte("criado_em", inicio.toISOString())
+      .lt("criado_em", fim.toISOString()),
+    sb
+      .from("classificacoes")
+      .select("id", { count: "exact", head: true })
+      .eq("empresa_id", s.empresaId)
+      .eq("alerta", true)
       .gte("criado_em", inicio.toISOString())
       .lt("criado_em", fim.toISOString()),
   ]);
@@ -94,7 +106,7 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
       <div className="cabecalho">
         <h1 style={{ textTransform: "capitalize" }}>Relatório de {mesLocal.toFormat("LLLL 'de' yyyy")}</h1>
         <p className="sutil">
-          Horários marcados para este mês{mesAtual ? ", até agora" : ""}. Valores estimados pelo preço dos serviços.
+          Horários marcados para este mês{mesAtual ? ", até agora" : ""}.
         </p>
         <nav className="abas" aria-label="Mês">
           <a href={`?mes=${anterior}`}>← {mesLocal.minus({ months: 1 }).toFormat("LLL/yy")}</a>
@@ -112,15 +124,17 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
           </span>
         </div>
         <div className="kpi">
-          <span className="valor">{reais(r.faturamentoCentavos)}</span>
-          <span className="rotulo">faturamento estimado</span>
-          <span className="detalhe">sem cancelados e faltas</span>
-        </div>
-        <div className="kpi">
           <span className="valor">{r.taxaFaltas === null ? "–" : pct(r.taxaFaltas)}</span>
           <span className="rotulo">de faltas</span>
           <span className="detalhe">
             {r.faltas} falta{r.faltas === 1 ? "" : "s"} · {r.cancelados} cancelado{r.cancelados === 1 ? "" : "s"}
+          </span>
+        </div>
+        <div className="kpi">
+          <span className="valor">{recebidas.count ?? 0}</span>
+          <span className="rotulo">mensagens recebidas</span>
+          <span className="detalhe">
+            {alertas.count ?? 0} passada{alertas.count === 1 ? "" : "s"} para a equipe
           </span>
         </div>
         <div className="kpi">
@@ -133,15 +147,6 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
           <span className="rotulo">lembretes enviados</span>
           <span className="detalhe">{r.confirmaramPeloLembrete} confirmaram pelo WhatsApp</span>
         </div>
-        {(r.pixRecebidos.quantidade > 0 || r.pixAConferir > 0) && (
-          <div className="kpi">
-            <span className="valor">{reais(r.pixRecebidos.centavos)}</span>
-            <span className="rotulo">em Pix recebidos</span>
-            <span className="detalhe">
-              {r.pixRecebidos.quantidade} conferido{r.pixRecebidos.quantidade === 1 ? "" : "s"} · {r.pixAConferir} a conferir
-            </span>
-          </div>
-        )}
       </div>
 
       {r.semMarcacao > 0 && (
@@ -159,11 +164,11 @@ export default async function Relatorio({ searchParams }: { searchParams: Promis
         <div className="grade">
           <section className="cartao">
             <h2>Serviços mais pedidos</h2>
-            <Barras itens={comValor(r.porServico)} />
+            <Barras itens={contagens(r.porServico)} />
           </section>
           <section className="cartao">
             <h2>Por profissional</h2>
-            <Barras itens={comValor(r.porProfissional)} />
+            <Barras itens={contagens(r.porProfissional)} />
           </section>
           <section className="cartao">
             <h2>Horários mais procurados</h2>

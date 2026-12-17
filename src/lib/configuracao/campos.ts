@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Os blocos do mapa do atendimento e o que cada um deixa a empresa mudar.
+// Blocos de configuração (config_ia) que a empresa edita no painel e o que cada um deixa mudar.
 // Tudo que é editável aqui são colunas de config_ia que o painel pode alterar (grant da migração 0004).
 
 export type Campo =

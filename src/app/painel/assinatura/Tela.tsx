@@ -1,9 +1,11 @@
 import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
 import { temEnv } from "@/lib/env";
-import { assinaturaDaEmpresa, tetoDaEmpresa } from "@/lib/assinatura/servidor";
+import { assinaturaDaEmpresa, precosDosPlanos, tetoDaEmpresa } from "@/lib/assinatura/servidor";
+import { PLANOS } from "@/lib/acesso";
+import { OpcoesPlano } from "@/app/OpcoesPlano";
 import { cobrancaEmAberto } from "@/lib/assinatura/asaas";
 import { FormAssinar } from "./FormAssinar";
-import { jaPaguei } from "./acoes";
+import { jaPaguei, trocarPlano } from "./acoes";
 import { BotaoCancelar } from "./BotaoCancelar";
 
 const DATA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" });
@@ -24,7 +26,23 @@ const CONFERIDO: Record<string, { classe: string; texto: string }> = {
 };
 
 /** Tela de assinatura. Também aparece no lugar de qualquer página do painel quando a conta está bloqueada. */
-export async function TelaAssinatura({ conferido, criada, cancelada }: { conferido?: string; criada?: boolean; cancelada?: string }) {
+const PLANO_AVISO: Record<string, { classe: string; texto: string }> = {
+  ok: { classe: "ok", texto: "Plano trocado. O menu já mostra as telas do plano novo e a próxima cobrança vem com o valor novo." },
+  asaas: { classe: "", texto: "Plano trocado no painel, mas não deu para atualizar o valor no Asaas agora. Fale com o suporte para acertar a cobrança." },
+  erro: { classe: "erro", texto: "Não foi possível trocar o plano agora. Tente de novo em alguns minutos." },
+};
+
+export async function TelaAssinatura({
+  conferido,
+  criada,
+  cancelada,
+  plano,
+}: {
+  conferido?: string;
+  criada?: boolean;
+  cancelada?: string;
+  plano?: string;
+}) {
   const s = await exigirEmpresa();
   const a = await assinaturaDaEmpresa(s.empresaId);
   if (!a) {
@@ -52,10 +70,14 @@ export async function TelaAssinatura({ conferido, criada, cancelada }: { conferi
       : null;
   const aviso = conferido ? CONFERIDO[conferido] : null;
   const teto = await tetoDaEmpresa(s.empresaId);
+  const precos = await precosDosPlanos();
+  const planoAtual = s.plano ?? "completo";
+  const avisoPlano = plano ? PLANO_AVISO[plano] : null;
 
   return (
     <>
       {aviso && <div className={`aviso ${aviso.classe}`}>{aviso.texto}</div>}
+      {avisoPlano && <div className={`aviso ${avisoPlano.classe}`}>{avisoPlano.texto}</div>}
       {criada && !aviso && <div className="aviso ok">Cobrança criada. Pague pelo botão abaixo; a liberação é automática.</div>}
       {cancelada === "1" && <div className="aviso ok">Assinatura cancelada. Nada mais será cobrado; o que já foi pago continua valendo.</div>}
       {cancelada === "erro" && <div className="aviso erro">Não foi possível cancelar agora. Tente de novo em alguns minutos.</div>}
@@ -86,13 +108,32 @@ export async function TelaAssinatura({ conferido, criada, cancelada }: { conferi
         )}
         {st.estado !== "isenta" && (
           <p className="sutil">
-            Plano único: <strong>{REAIS.format(a.valorMensalCentavos / 100)}/mês</strong>, com IA no WhatsApp, agenda, Google Agenda e tela da equipe.
+            Plano <strong>{PLANOS.find((p) => p.id === planoAtual)?.nome}</strong>: <strong>{REAIS.format(a.valorMensalCentavos / 100)}/mês</strong>,
+            com IA no WhatsApp, Google Agenda e lembretes.
           </p>
         )}
         {teto && (
           <p className="sutil">
             Uso da IA neste mês: <strong>{Math.min(teto.pct, 100)}%</strong> do limite do plano. O limite zera todo dia 1.
           </p>
+        )}
+      </section>
+
+      <section className="cartao" id="plano">
+        <h2>Plano</h2>
+        <p className="sutil">
+          O plano define o que aparece no painel e o que a IA faz. Pode trocar quando quiser: o valor novo vale a partir da próxima
+          cobrança (e da que estiver em aberto).
+        </p>
+        {s.papel === "dono" ? (
+          <form action={trocarPlano}>
+            <OpcoesPlano precos={precos} atual={planoAtual} />
+            <div style={{ marginTop: 12 }}>
+              <button type="submit">Trocar plano</button>
+            </div>
+          </form>
+        ) : (
+          <p>Só o dono da conta troca o plano.</p>
         )}
       </section>
 

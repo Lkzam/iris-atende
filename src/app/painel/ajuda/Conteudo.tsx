@@ -18,7 +18,6 @@ const RAMOS: Ramo[] = [
       { nome: "Serviços e preços", ancora: "servicos" },
       { nome: "Profissionais e horários", ancora: "profissionais" },
       { nome: "Comportamento da IA", ancora: "ia" },
-      { nome: "Mapa do atendimento", ancora: "fluxo" },
       { nome: "Testar a IA", ancora: "simulador" },
     ],
   },
@@ -431,6 +430,7 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
           "Marque em “Serviços que faz” os serviços de cada pessoa. Quem não tem o serviço marcado nunca aparece para ele.",
           "Expediente no formato 09:00-12:00, 13:00-18:00. Dia vazio = folga.",
           "Em “Folgas, feriados e bloqueios” você fecha um período para uma pessoa ou para todos. Em “Todos”, escolha se fecha tudo (agenda, quartos e mesas) ou só uma parte.",
+          "Com o “WhatsApp para avisos” preenchido, o profissional recebe no celular o aviso de cada horário marcado, remarcado ou cancelado com ele.",
         ],
       },
       {
@@ -441,16 +441,9 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         serve: "O jeito da IA falar e o que ela sabe da empresa: nome da assistente, tom de voz, boas-vindas, perguntas frequentes e regras.",
         dicas: [
           "Escreva no campo de perguntas frequentes tudo o que os clientes costumam perguntar (estacionamento, formas de pagamento, etc.).",
-          "É aqui que você liga e desliga a IA.",
+          "Aqui (e no Início) você liga e desliga a IA. Ela só liga com o WhatsApp da empresa conectado.",
+          "O lembrete antes do horário também se configura aqui.",
         ],
-      },
-      {
-        ancora: "fluxo",
-        nome: "Mapa do atendimento",
-        href: "/painel/fluxo",
-        img: "/ajuda/fluxo.png",
-        serve: "O caminho da conversa desenhado em etapas. Clique numa etapa para mudar como ela funciona: pedir o nome, remarcar, cancelar, pagamento, lembrete.",
-        dicas: ["Etapas em cinza estão desligadas.", "O lembrete antes do horário se configura aqui."],
       },
       {
         ancora: "simulador",
@@ -580,30 +573,40 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         nome: "Relatório do mês",
         href: "/painel/relatorio",
         img: "/ajuda/relatorio.png",
-        serve: "Quantos agendamentos, faturamento estimado, faltas, serviços mais pedidos, horários mais procurados e quanto a IA atendeu no mês.",
+        serve: "Quantos agendamentos, faltas, serviços mais pedidos, horários mais procurados e quanto a IA atendeu no mês.",
         dicas: ["Quanto mais você marca “Concluído” e “Faltou” na Agenda, mais certo fica o relatório."],
       },
       {
         ancora: "empresa",
         nome: "Dados da empresa",
         href: "/painel/empresa",
-        serve: "Nome, endereço e o WhatsApp que recebe os avisos de novos agendamentos.",
-        dicas: ["O WhatsApp de avisos pode ser o celular do dono, diferente do número que a IA usa."],
+        serve: "Nome, endereço, o WhatsApp que recebe os avisos de novos agendamentos e a forma de pagamento (Pix) que a IA oferece.",
+        dicas: [
+          "O WhatsApp de avisos pode ser o celular do dono, diferente do número que a IA usa.",
+          "Em “Forma de pagamento” você cadastra a chave Pix. Ela também é usada no sinal das reservas de quarto.",
+        ],
       },
       {
         ancora: "usuarios",
         nome: "Usuários",
         href: "/painel/usuarios",
         img: "/ajuda/usuarios.png",
-        serve: "Convide pessoas da equipe para entrar no painel com o próprio e-mail (só o dono vê esta tela).",
-        dicas: ["Até 10 pessoas. O convite chega por e-mail para a pessoa criar a senha."],
+        serve: "Convide pessoas da equipe para entrar no painel com o próprio e-mail e escolha quais telas cada uma abre (só o dono vê esta tela).",
+        dicas: [
+          "Até 10 pessoas. O convite chega por e-mail para a pessoa criar a senha.",
+          "Use os atalhos “Só a agenda”, “Recepção” ou “Tudo”, ou marque as telas uma a uma. Em “Mudar acesso” você troca depois.",
+        ],
       },
       {
         ancora: "assinatura",
         nome: "Assinatura",
         href: "/painel/assinatura",
-        serve: "Situação do plano, vencimento e pagamento.",
-        dicas: ["Se a assinatura vencer, a IA para de responder, mas nada é apagado."],
+        serve: "Plano (Serviços, Reservas ou Completo), vencimento e pagamento.",
+        dicas: [
+          "O plano define o que aparece no painel: Serviços (agenda de profissionais), Reservas (quartos e mesas) ou os dois.",
+          "Trocou de plano? O valor novo vale a partir da próxima cobrança. Só o dono troca.",
+          "Se a assinatura vencer, a IA para de responder, mas nada é apagado.",
+        ],
       },
     ],
   },
@@ -796,7 +799,7 @@ export function ConteudoAjuda() {
         <h3 className="subtitulo-ajuda">Sinal para garantir a reserva (opcional)</h3>
         <p>
           Em <Link href="/painel/quartos">Quartos → Regras da hospedagem</Link>, coloque a porcentagem do sinal (ex.: 30%) e o prazo para
-          pagar (ex.: 24 horas). É preciso ter a chave Pix cadastrada no <Link href="/painel/fluxo">Mapa do atendimento</Link>.
+          pagar (ex.: 24 horas). É preciso ter a chave Pix cadastrada no <Link href="/painel/empresa#bloco-pagamento">Dados da empresa</Link>.
         </p>
         <ul className="lista-ajuda">
           <li>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DateTime } from "luxon";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { lerPeriodo } from "@/lib/atendimento/formatos";
 import { areasQueFecham, nomeDaArea } from "@/lib/fechamentos";
 import { agoraMs } from "@/lib/tempo";
@@ -14,7 +14,7 @@ const TEXTOS = {
 
 /** Lista e programa fechamentos de dias inteiros só desta parte do negócio. Os fechamentos "Tudo" aparecem também. */
 export async function Fechamentos({ area }: { area: "quartos" | "mesas" }) {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/quartos");
   const sb = await supabaseUsuario();
   const { data: empresa } = await sb.from("empresas").select("fuso").eq("id", s.empresaId).single();
   const fuso = empresa?.fuso ?? "America/Sao_Paulo";

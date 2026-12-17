@@ -6,6 +6,7 @@ import { exigirDono } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { emailConfigurado, enviarEmail } from "@/lib/email/enviar";
 import { MAXIMO_USUARIOS } from "./limite";
+import { lerGrupos } from "@/lib/acesso";
 
 export interface EstadoConvite {
   erro?: string;
@@ -40,6 +41,8 @@ export async function convidar(_: EstadoConvite, form: FormData): Promise<Estado
   const email = z.email("E-mail inválido.").safeParse(String(form.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { erro: email.error.issues[0].message };
   if (!emailConfigurado()) return { erro: "O envio de e-mail do sistema ainda não está configurado. Fale com o suporte do Iris." };
+  const telas = lerGrupos(form);
+  if (telas.length === 0) return { erro: "Marque pelo menos uma tela que a pessoa pode abrir." };
 
   const sb = supabaseAdmin();
   const { count } = await sb.from("membros").select("usuario_id", { count: "exact", head: true }).eq("empresa_id", s.empresaId);
@@ -66,7 +69,7 @@ export async function convidar(_: EstadoConvite, form: FormData): Promise<Estado
   if (outra?.empresa_id === s.empresaId) return { erro: "Esta pessoa já faz parte da equipe." };
   if (outra) return { erro: "Este e-mail já usa o Iris Atende em outra empresa. Use outro e-mail." };
 
-  const { error } = await sb.from("membros").insert({ empresa_id: s.empresaId, usuario_id: usuarioId, papel: "atendente" });
+  const { error } = await sb.from("membros").insert({ empresa_id: s.empresaId, usuario_id: usuarioId, papel: "atendente", telas });
   if (error) {
     console.error("[usuarios] membro", error.message);
     return { erro: "Não foi possível adicionar agora. Tente de novo." };
@@ -101,6 +104,17 @@ async function atendenteDaEmpresa(empresaId: string, usuarioId: string) {
     .eq("usuario_id", usuarioId)
     .maybeSingle();
   return data?.papel === "atendente" ? data : null;
+}
+
+/** Muda as telas que um usuário convidado abre. */
+export async function salvarTelas(form: FormData) {
+  const s = await exigirDono();
+  const alvo = await atendenteDaEmpresa(s.empresaId, String(form.get("usuario")));
+  if (!alvo) return;
+  const telas = lerGrupos(form);
+  if (telas.length === 0) return;
+  await supabaseAdmin().from("membros").update({ telas }).eq("empresa_id", s.empresaId).eq("usuario_id", alvo.usuario_id);
+  revalidatePath("/painel/usuarios");
 }
 
 export async function remover(form: FormData) {

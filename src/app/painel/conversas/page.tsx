@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { agoraMs } from "@/lib/tempo";
-import { exigirEmpresa, supabaseUsuario } from "@/lib/supabase/servidor";
+import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { formatarDataHora } from "@/lib/agenda/disponibilidade";
 import { Atualizar } from "../Atualizar";
 
 export default async function Conversas() {
-  const s = await exigirEmpresa();
+  const s = await exigirTela("/painel/conversas");
   const sb = await supabaseUsuario();
   const [{ data: conversas }, { data: empresa }] = await Promise.all([
     sb

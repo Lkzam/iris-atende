@@ -5,29 +5,51 @@ import { supabaseUsuario } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { Marca } from "@/app/Marca";
 import { Rodape } from "@/app/Documento";
+import { PLANOS, type Plano } from "@/lib/acesso";
 import "./landing.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Iris Atende · Atendimento e agendamento automático pelo WhatsApp" },
   description:
-    "A Iris responde seus clientes no WhatsApp, tira dúvidas e marca, remarca e cancela horários direto na sua agenda, 24 horas por dia. Para salões, barbearias, clínicas e negócios com horário marcado.",
+    "A Iris responde seus clientes no WhatsApp, tira dúvidas e marca horários, reservas de quarto e de mesa direto na sua agenda, 24 horas por dia. Para salões, barbearias, clínicas, pousadas e restaurantes.",
 };
 
-// Valores padrão da cobrança (iguais aos da migração 0008). O preço de verdade vem de cobranca_config.
-const PADRAO = { centavos: 9900, diasTeste: 7 };
+// Valores padrão da cobrança (iguais aos das migrações 0008 e 0016). O preço de verdade vem de cobranca_config:
+// um módulo (Serviços ou Reservas) = valor_mensal_centavos; Completo = valor_completo_centavos.
+const PADRAO = { umModulo: 14900, completo: 19900, diasTeste: 7 };
 
-async function precoAtual(): Promise<{ centavos: number; diasTeste: number }> {
+async function precoAtual(): Promise<typeof PADRAO> {
   try {
     const { data } = await supabaseAdmin()
       .from("cobranca_config")
-      .select("valor_mensal_centavos, dias_teste")
+      .select("valor_mensal_centavos, valor_completo_centavos, dias_teste")
       .maybeSingle();
     if (!data) return PADRAO;
-    return { centavos: data.valor_mensal_centavos ?? PADRAO.centavos, diasTeste: data.dias_teste ?? PADRAO.diasTeste };
+    return {
+      umModulo: data.valor_mensal_centavos ?? PADRAO.umModulo,
+      completo: data.valor_completo_centavos ?? PADRAO.completo,
+      diasTeste: data.dias_teste ?? PADRAO.diasTeste,
+    };
   } catch {
     return PADRAO;
   }
 }
+
+// O que cada plano faz, para a landing (nomes e módulos vêm de PLANOS em lib/acesso).
+const DETALHE_PLANO: Record<Plano, { para: string; itens: string[] }> = {
+  servicos: {
+    para: "Salão, barbearia, clínica, estúdio",
+    itens: ["Agenda por profissional", "Marca, remarca e cancela horários", "Lembrete e confirmação de presença"],
+  },
+  reservas: {
+    para: "Pousada, hotel, restaurante",
+    itens: ["Reserva de quartos por diária", "Reserva de mesas por horário", "Sinal por Pix opcional nas diárias"],
+  },
+  completo: {
+    para: "Quem faz os dois",
+    itens: ["Tudo do plano Serviços", "Tudo do plano Reservas", "Ex.: hotel com spa, restaurante com eventos"],
+  },
+};
 
 async function estaLogado(): Promise<boolean> {
   try {
@@ -94,11 +116,10 @@ const RECURSOS = [
 
 const INCLUSO = [
   "WhatsApp da sua empresa conectado",
-  "Atendimento e agendamento 24 horas",
-  "Lembretes e confirmação de presença",
-  "Painel com conversas, agenda e alertas",
-  "Até 10 pessoas da equipe com login",
-  "Google Agenda e tela da equipe",
+  "Atendimento 24 horas",
+  "Painel com conversas e alertas",
+  "Até 10 pessoas da equipe, cada uma com as telas que você liberar",
+  "Google Agenda",
   "Relatório do mês",
 ];
 
@@ -124,6 +145,10 @@ const DUVIDAS = [
     r: "Cada empresa só enxerga os próprios dados. O cliente é avisado de que está falando com um atendimento automático, e a Iris não pede dados de saúde.",
   },
   {
+    p: "Posso trocar de plano depois?",
+    r: "Pode. Você escolhe o plano no cadastro e troca quando quiser na tela Assinatura do painel. O valor muda a partir da próxima cobrança.",
+  },
+  {
     p: "Tem fidelidade?",
     r: "Não. A assinatura é mensal e você cancela pelo próprio painel quando quiser.",
   },
@@ -133,9 +158,8 @@ export default async function Inicio() {
   // Quem já está logado vai direto para o painel. O redirect fica fora do try (ele funciona lançando um erro).
   if (await estaLogado()) redirect("/painel");
   const preco = await precoAtual();
-  const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(
-    preco.centavos / 100,
-  );
+  const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const valorDo = (p: Plano) => moeda.format((p === "completo" ? preco.completo : preco.umModulo) / 100);
 
   return (
     <div className="lp">
@@ -166,7 +190,7 @@ export default async function Inicio() {
           <div className="lp-largura lp-heroi-grade">
             <div className="lp-heroi-texto">
               <p className="lp-selo lp-entra" style={{ "--atraso": "0ms" } as React.CSSProperties}>
-                Para salões, barbearias, clínicas e estúdios
+                Para salões, clínicas, pousadas e restaurantes
               </p>
               <h1 className="lp-entra" style={{ "--atraso": "60ms" } as React.CSSProperties}>
                 Seu WhatsApp atendendo e <span className="lp-realce">marcando horários</span> sozinho, 24 horas por dia.
@@ -184,7 +208,7 @@ export default async function Inicio() {
                 </Link>
               </div>
               <p className="lp-nota lp-entra" style={{ "--atraso": "320ms" } as React.CSSProperties}>
-                Sem cartão para testar · {reais}/mês depois · cancele quando quiser
+                Sem cartão para testar · a partir de {valorDo("servicos")}/mês · cancele quando quiser
               </p>
             </div>
 
@@ -280,30 +304,46 @@ export default async function Inicio() {
         </section>
 
         <section id="preco" className="lp-secao">
-          <div className="lp-largura lp-preco-grade">
-            <div>
+          <div className="lp-largura">
+            <div className="lp-preco-topo">
               <p className="lp-sobretitulo">Preço</p>
-              <h2>Um plano, tudo incluso</h2>
+              <h2>Escolha pelo seu tipo de negócio</h2>
               <p className="lp-intro">
-                Sem taxa de instalação e sem fidelidade. Teste por {preco.diasTeste} dias com o seu WhatsApp de verdade e
-                só assine se fizer sentido para o seu negócio.
+                Sem taxa de instalação e sem fidelidade. Teste por {preco.diasTeste} dias com o seu WhatsApp de verdade, sem
+                cartão, e troque de plano quando quiser.
               </p>
             </div>
-            <div className="lp-plano">
-              <p className="lp-plano-nome">Iris Atende</p>
-              <p className="lp-plano-valor">
-                <strong>{reais}</strong>
-                <span>/mês</span>
-              </p>
-              <p className="lp-plano-teste">{preco.diasTeste} dias grátis para testar, sem cartão</p>
+            <div className="lp-planos">
+              {PLANOS.map((p) => (
+                <div key={p.id} className={`lp-plano${p.id === "completo" ? " lp-plano-destaque" : ""}`}>
+                  {p.id === "completo" && <span className="lp-plano-selo">Serviços + Reservas</span>}
+                  <p className="lp-plano-nome">{p.nome}</p>
+                  <p className="lp-plano-para">{DETALHE_PLANO[p.id].para}</p>
+                  <p className="lp-plano-valor">
+                    <strong>{valorDo(p.id)}</strong>
+                    <span>/mês</span>
+                  </p>
+                  <ul>
+                    {DETALHE_PLANO[p.id].itens.map((i) => (
+                      <li key={i}>{i}</li>
+                    ))}
+                  </ul>
+                  <Link
+                    href="/entrar?modo=criar"
+                    className={`botao lp-botao-g lp-largo${p.id === "completo" ? " destaque" : " lp-botao-plano"}`}
+                  >
+                    Testar {preco.diasTeste} dias grátis
+                  </Link>
+                </div>
+              ))}
+            </div>
+            <div className="lp-incluso">
+              <p className="lp-incluso-titulo">Em todos os planos</p>
               <ul>
                 {INCLUSO.map((i) => (
                   <li key={i}>{i}</li>
                 ))}
               </ul>
-              <Link href="/entrar?modo=criar" className="botao destaque lp-botao-g lp-largo">
-                Criar minha conta
-              </Link>
               <p className="lp-plano-rodape">Pagamento mensal pelo painel. Cancele quando quiser.</p>
             </div>
           </div>

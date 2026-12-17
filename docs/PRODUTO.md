@@ -32,13 +32,17 @@ espera, desiste e marca com o concorrente. Horário marcado em dobro, faltas, cl
 | Tela da equipe | O dia de cada profissional numa tela para deixar aberta no PC ou na TV. |
 | Pix pela conversa | Cliente escolhe Pix ou pagar no local; a empresa confere e marca "Pix recebido". |
 | Agendamento pela equipe | Cliente que ligou ou que já estava na agenda antiga; com repetição semanal (ex.: o banho do pet toda semana). |
-| Relatório do mês | Agendamentos, faltas, faturamento estimado, serviços e horários mais procurados. |
+| Relatório do mês | Agendamentos, faltas, mensagens recebidas, respostas da IA, alertas, serviços e horários mais procurados. |
 | Equipe | Até 10 logins por empresa (dono e atendentes). |
 | Simulador | Testar a IA como se fosse um cliente, antes de ligar no WhatsApp. |
 | Aviso de WhatsApp caído | E-mail e faixa vermelha no painel se a conexão cair. |
 
 ## Preço
-- **Plano único: R$ 99/mês** (valor padrão; o valor real fica em `cobranca_config` e pode mudar).
+- **Três planos por tipo de negócio** (valores padrão; os reais ficam em `cobranca_config` e podem mudar):
+  - **Serviços, R$ 149/mês**: salão, barbearia, clínica, estúdio (agenda por profissional).
+  - **Reservas, R$ 149/mês**: pousada, hotel, restaurante (quartos por diária e mesas por horário).
+  - **Completo, R$ 199/mês**: os dois juntos.
+- Escolhido no cadastro e trocado na tela Assinatura (só o dono).
 - **7 dias grátis**, sem cartão para testar.
 - Sem taxa de instalação, sem fidelidade; cancela pelo painel.
 
@@ -84,7 +88,7 @@ Conversa no WhatsApp do "Studio Bella" (nome fictício), às 21h47:
 
 Ideia de roteiro (30–45 s): dor (mensagens chegando à noite, sem resposta) → a Iris responde e marca → horário aparece na
 agenda e no Google Agenda → lembrete no dia anterior, cliente confirma → painel com conversas, alertas e relatório do mês →
-"7 dias grátis · R$ 99/mês" → logo + endereço do site.
+"7 dias grátis · a partir de R$ 149/mês" → logo + endereço do site.
 
 ## Telas para capturar
 - `/` landing page

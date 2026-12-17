@@ -22,6 +22,8 @@ const CAMINHOS = {
   sair: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9",
   recolher: "M3 3h18v18H3z M9 3v18 M16 9l-3 3 3 3",
   expandir: "M3 3h18v18H3z M9 3v18 M13 9l3 3-3 3",
+  menu: "M4 6h16 M4 12h16 M4 18h16",
+  fechar: "M6 6l12 12 M18 6 6 18",
 } as const;
 
 export type NomeIcone = keyof typeof CAMINHOS;

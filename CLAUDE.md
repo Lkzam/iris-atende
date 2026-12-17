@@ -32,6 +32,9 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   painel escura. Landing pública em `/` (`src/app/page.tsx` + `landing.css`, preço lido de `cobranca_config`).
   Marca, paleta, preço e roteiro para vídeo: `docs/PRODUTO.md`. Movimento segue as skills de Emil Kowalski (ease-out forte,
   só transform/opacity). CSP sem nonce em `next.config.ts`.
+- **Celular** (≤ 760px, `MenuCelular.tsx` + bloco "Celular" do `globals.css`): barra de cima com ☰, menu lateral vira gaveta
+  (`data-menu` na `.casca`, fecha ao trocar de página/véu/Esc), atalhos fixos embaixo (Início, Conversas, Agenda, Alertas, Menu).
+  Tabelas viram cartões empilhados (`td[data-rotulo]` mostra o nome do campo). Campos com 16px (iPhone não dá zoom).
 - **Custo de IA por empresa**: cada resposta grava tokens e custo estimado em `uso_ia` (preços em `src/lib/agente/custos.ts`,
   atualizar ao trocar de modelo). Página `/admin` (só e-mails em `ADMIN_EMAILS`) mostra o gasto do mês por empresa.
 - **Pagamento** (opcional por empresa, `config_ia.pagamento_*`): a IA pergunta Pix pela conversa ou no local; Pix só se houver chave

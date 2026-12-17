@@ -113,14 +113,14 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             {linhas.map((l) => (
               <tr key={l.empresa_id}>
                 <td>{l.empresa_nome}</td>
-                <td>{num(l.conversas)}</td>
-                <td>{num(l.respostas)}</td>
+                <td data-rotulo="Conversas">{num(l.conversas)}</td>
+                <td data-rotulo="Respostas da IA">{num(l.respostas)}</td>
                 <td>
                   {brl(l.custo_usd * cotacao)}
                   <br />
                   <span className="sutil">{usd(l.custo_usd)}</span>
                 </td>
-                <td>{l.conversas ? brl((l.custo_usd * cotacao) / l.conversas) : "—"}</td>
+                <td data-rotulo="Por conversa">{l.conversas ? brl((l.custo_usd * cotacao) / l.conversas) : "—"}</td>
                 <td>
                   {brl(l.custo_simulador_usd * cotacao)}
                   <br />

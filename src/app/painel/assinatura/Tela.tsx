@@ -143,8 +143,8 @@ export async function TelaAssinatura({ conferido, criada, cancelada }: { conferi
               {pagamentos.map((p) => (
                 <tr key={p.id}>
                   <td>{DATA.format(new Date(p.pago_em))}</td>
-                  <td>{REAIS.format(p.valor_centavos / 100)}</td>
-                  <td>{DATA.format(new Date(p.pago_ate_depois))}</td>
+                  <td data-rotulo="Valor">{REAIS.format(p.valor_centavos / 100)}</td>
+                  <td data-rotulo="Liberou até">{DATA.format(new Date(p.pago_ate_depois))}</td>
                 </tr>
               ))}
             </tbody>

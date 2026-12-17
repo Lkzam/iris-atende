@@ -260,8 +260,8 @@ export default async function ReservasMesa({ searchParams }: { searchParams: Pro
                         <div className="sutil">{cliente ? `+${cliente.telefone}` : r.origem === "painel" ? "feita no painel" : ""}</div>
                         {r.observacao && <div className="sutil">Obs.: {r.observacao}</div>}
                       </td>
-                      <td>{r.pessoas}</td>
-                      <td>{(r.mesas as unknown as { nome: string }).nome}</td>
+                      <td data-rotulo="Pessoas">{r.pessoas}</td>
+                      <td data-rotulo="Mesa">{(r.mesas as unknown as { nome: string }).nome}</td>
                       <td>
                         {selo && <span className={`selo ${selo.classe}`}>{selo.texto}</span>}
                         {r.cliente_confirmou_em && <div className="sutil">cliente confirmou</div>}

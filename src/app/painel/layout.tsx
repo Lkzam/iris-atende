@@ -11,6 +11,7 @@ import { EMAIL_SUPORTE } from "@/lib/suporte";
 import { cookies } from "next/headers";
 import { BotaoLateral } from "./BotaoLateral";
 import { Icone } from "./Icone";
+import { AbasCelular, BotaoMenuCelular, FecharMenuCelular } from "./MenuCelular";
 
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
   const sessao = await exigirEmpresa();
@@ -42,12 +43,20 @@ export default async function LayoutPainel({ children }: { children: React.React
   const altas = (abertos ?? []).filter((a) => a.prioridade === "alta").length;
   const recolhida = (await cookies()).get("lateral")?.value === "recolhida";
   return (
-    <div className="casca" data-lateral={recolhida ? "recolhida" : "aberta"}>
-      <nav className="lateral" aria-label="Menu do painel">
+    <div className="casca" data-lateral={recolhida ? "recolhida" : "aberta"} data-menu="fechado">
+      <header className="topo-celular">
+        <div className="topo-celular-marca">
+          <Marca />
+          <span className="topo-celular-empresa">{sessao.empresaNome}</span>
+        </div>
+        <BotaoMenuCelular />
+      </header>
+      <nav className="lateral" id="menu-painel" aria-label="Menu do painel">
         <div className="topo-lateral">
           <div className="linha-marca">
             <Marca />
             <BotaoLateral recolhidaInicial={recolhida} />
+            <FecharMenuCelular />
           </div>
           <div className="empresa">{sessao.empresaNome}</div>
         </div>
@@ -106,6 +115,7 @@ export default async function LayoutPainel({ children }: { children: React.React
           children
         )}
       </main>
+      <AbasCelular alertas={total} />
     </div>
   );
 }

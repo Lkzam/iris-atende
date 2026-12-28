@@ -108,6 +108,8 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   de outra agenda, com repetição (semanal/quinzenal/4 semanas, até 26 vezes). Cada ocorrência = `criar_agendamento` com
   `origem 'painel'`, sem conversa; chave = lote do formulário + horário (reenviar não duplica); ocupado fica de fora e é listado.
   Cliente achado pelo telefone com e sem o 9. Não avisa a empresa no WhatsApp; lembrete e Google funcionam normalmente.
+- **Vídeo de treinamento na Ajuda** (`src/lib/treinamento.ts`): YouTube não listado, só o código do vídeo na constante (vazio = some da tela);
+  nada do YouTube carrega antes do clique. CSP libera só `frame-src youtube-nocookie.com`. Trocou o vídeo? Confira os tempos dos capítulos.
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
 
 ## Regras de trabalho

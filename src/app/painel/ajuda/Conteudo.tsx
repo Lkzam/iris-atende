@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { EMAIL_SUPORTE } from "@/lib/suporte";
+import { VIDEO_TREINAMENTO } from "@/lib/treinamento";
+import { Treinamento } from "./Treinamento";
 
 /* ------------------------------------------------------------------------------------------------
    Tela de ajuda: explica o painel para quem nunca usou. Tudo estático (não lê dados da empresa).
@@ -674,6 +676,7 @@ export function ConteudoAjuda() {
       </div>
 
       <nav className="ajuda-indice" aria-label="Nesta página">
+        {VIDEO_TREINAMENTO && <a href="#treinamento">Vídeo de treinamento</a>}
         <a href="#mapa">Mapa do painel</a>
         <a href="#jornada">Como um agendamento acontece</a>
         <a href="#servicos-profissionais">Serviços e profissionais</a>
@@ -684,6 +687,8 @@ export function ConteudoAjuda() {
         <a href="#telas">Cada tela</a>
         <a href="#duvidas">Dúvidas</a>
       </nav>
+
+      {VIDEO_TREINAMENTO && <Treinamento video={VIDEO_TREINAMENTO} />}
 
       <section className="cartao" id="mapa">
         <h2>Mapa do painel</h2>

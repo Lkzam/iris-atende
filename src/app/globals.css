@@ -530,6 +530,30 @@ pre.json {
   color: var(--texto); text-decoration: none; font-size: 0.88rem; font-weight: 600;
 }
 .ajuda-indice a:hover { border-color: var(--acao-borda); background: var(--acao-suave); color: var(--acao-forte); }
+.treinamento { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(230px, 1fr); gap: 16px; margin-top: 12px; }
+.treinamento-quadro { position: relative; aspect-ratio: 16 / 9; align-self: start; border-radius: var(--raio); overflow: hidden; background: var(--escuro); }
+.treinamento-quadro iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.treinamento-capa { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
+.treinamento-capa img { object-fit: cover; }
+.treinamento-play {
+  position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px 0 0 -34px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--destaque); color: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  transition: transform 0.18s var(--curva);
+}
+.treinamento-capa:active .treinamento-play { transform: scale(0.95); }
+.treinamento-capa:focus-visible { outline: 3px solid var(--destaque); outline-offset: -3px; }
+.treinamento-capitulos { position: relative; list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; height: 0; min-height: 100%; }
+.treinamento-capitulos button {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 7px 10px;
+  border: 0; border-radius: var(--raio-p); background: none; color: var(--texto); font-size: 0.88rem; font-weight: 500; text-align: left; box-shadow: none;
+}
+.treinamento-capitulos button[aria-current] { background: var(--acao-suave); color: var(--acao-forte); font-weight: 700; }
+.treinamento-capitulos time { color: var(--texto-2); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.treinamento-nota { margin: 12px 0 0; font-size: 0.82rem; }
+@media (hover: hover) {
+  .treinamento-capa:hover .treinamento-play { transform: scale(1.06); }
+  .treinamento-capitulos button:hover { background: var(--acao-suave); }
+}
 .mapa-mental { display: block; width: 100%; height: auto; margin-top: 8px; font-family: inherit; }
 .mapa-mental .mapa-folha rect { transition: fill 0.15s var(--curva); }
 .mapa-mental .mapa-folha:hover rect { fill: var(--acao-suave); }
@@ -604,6 +628,8 @@ pre.json {
 .ajuda-contato { border-color: var(--acao-borda); background: var(--acao-suave); }
 
 @media (max-width: 900px) {
+  .treinamento { grid-template-columns: minmax(0, 1fr); }
+  .treinamento-capitulos { height: auto; min-height: 0; max-height: 300px; }
   .ajuda-dupla { grid-template-columns: 1fr; }
   .telas-ajuda { grid-template-columns: 1fr; }
 }

@@ -418,6 +418,7 @@ const TELAS: { grupo: string; telas: Tela[] }[] = [
         serve: "A lista do que a empresa oferece, com duração e preço. A IA só fala dos serviços que estão aqui.",
         dicas: [
           "Cadastre quantos serviços quiser. A duração define o tamanho do horário na agenda.",
+          "Dá para atender vários ao mesmo tempo? Marque “Aceita mais de um cliente no mesmo horário” e diga até quantos (ex.: lavagem simples, até 5 carros).",
           "Preço pode ser fixo, “a partir de” ou “sob orçamento”.",
           "Desativar um serviço tira ele do atendimento sem apagar o histórico.",
         ],
@@ -634,6 +635,10 @@ const DUVIDAS = [
   {
     p: "Posso ter vários funcionários e vários serviços?",
     r: "Sim. Cadastre todos os serviços em Serviços e todos os profissionais em Profissionais e horários. Depois, em cada profissional, marque os serviços que ele faz. Um serviço pode ter vários profissionais e um profissional pode fazer vários serviços.",
+  },
+  {
+    p: "Atendo vários clientes ao mesmo tempo (lava-jato, aula em grupo). Como faço?",
+    r: "Em Serviços e preços, marque “Aceita mais de um cliente no mesmo horário” e escolha o limite. Ele vale para o serviço inteiro, somando todos os profissionais que o fazem: com limite 5, o sexto cliente recebe outro horário. Um mesmo profissional continua sem fazer dois serviços diferentes ao mesmo tempo; se a sua empresa faz, cadastre uma equipe para cada serviço em Profissionais (ex.: “Equipe lavagem” e “Equipe polimento”).",
   },
   {
     p: "Como faço para um serviço ir só para um funcionário?",

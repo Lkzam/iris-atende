@@ -12,13 +12,20 @@ export interface Ocupado {
   fim: Date;
 }
 
+/** Serviço que aceita vários clientes no mesmo horário: quem já está marcado nele (com qualquer profissional). */
+export interface Vagas {
+  limite: number;
+  marcados: Ocupado[];
+}
+
 export interface ParametrosDia {
   fuso: string;
   data: string; // "2027-01-10" no fuso da empresa
   duracaoMin: number;
   intervaloMin: number; // de quanto em quanto começam os horários (ex.: 30)
   expediente: Expediente[];
-  ocupados: Ocupado[];
+  ocupados: Ocupado[]; // fecha o horário, não importa o serviço
+  vagas?: Vagas; // só para serviço com vagas por horário
   agora: Date;
   antecedenciaMinHoras: number;
 }
@@ -26,6 +33,13 @@ export interface ParametrosDia {
 function hora(texto: string): { hour: number; minute: number } {
   const [h, m] = texto.split(":").map(Number);
   return { hour: h, minute: m };
+}
+
+/** Quantos atendimentos acontecem ao mesmo tempo, no pior momento do período (mesma conta do gatilho no banco). */
+export function picoNoPeriodo(inicio: Date, fim: Date, marcados: Ocupado[]): number {
+  const cruzam = marcados.filter((m) => m.inicio < fim && m.fim > inicio);
+  const momentos = [inicio, ...cruzam.map((m) => m.inicio).filter((t) => t > inicio)];
+  return Math.max(...momentos.map((t) => cruzam.filter((m) => m.inicio <= t && m.fim > t).length));
 }
 
 /** Horários de início livres num dia, para um profissional. Devolve Date (UTC). */
@@ -43,6 +57,10 @@ export function horariosLivresNoDia(p: ParametrosDia): Date[] {
       if (inicio < limite) continue;
       const candidato = Interval.fromDateTimes(inicio, inicio.plus({ minutes: p.duracaoMin }));
       if (ocupados.some((o) => o.overlaps(candidato))) continue;
+      if (p.vagas) {
+        const fim = inicio.plus({ minutes: p.duracaoMin }).toJSDate();
+        if (picoNoPeriodo(inicio.toJSDate(), fim, p.vagas.marcados) >= p.vagas.limite) continue;
+      }
       livres.push(inicio.toJSDate());
     }
   }

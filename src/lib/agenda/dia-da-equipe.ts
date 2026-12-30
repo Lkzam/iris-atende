@@ -154,7 +154,8 @@ export function montarDiaDaEquipe(p: {
       });
 
     const itens = [...agendamentos, ...bloqueios].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
-    const atendendo = agendamentos.find((a) => a.estado === "agora" && !a.faltou);
+    // Mais de um ao mesmo tempo só em serviço com vagas por horário (ex.: lava-jato).
+    const atendendo = agendamentos.filter((a) => a.estado === "agora" && !a.faltou);
     const bloqueadoAgora = bloqueios.find((b) => b.estado === "agora");
     const proximo = agendamentos.find((a) => a.estado === "depois");
     const folgaDiaToda = bloqueios.some((b) => b.horario === "dia todo");
@@ -162,8 +163,10 @@ export function montarDiaDaEquipe(p: {
     let situacao: ColunaDia["situacao"];
     if (folgaDiaToda || (!expediente && agendamentos.length === 0)) {
       situacao = { tipo: "folga", texto: "Folga hoje" };
-    } else if (atendendo) {
-      situacao = { tipo: "atendendo", texto: `Atendendo ${atendendo.titulo} até ${hora(atendendo.fim)}` };
+    } else if (atendendo.length > 0) {
+      const fim = new Date(Math.max(...atendendo.map((a) => a.fim.getTime())));
+      const quem = atendendo.length === 1 ? atendendo[0].titulo : `${atendendo.length} clientes`;
+      situacao = { tipo: "atendendo", texto: `Atendendo ${quem} até ${hora(fim)}` };
     } else if (bloqueadoAgora) {
       situacao = { tipo: "bloqueado", texto: `${bloqueadoAgora.titulo} até ${hora(bloqueadoAgora.fim)}` };
     } else if (proximo) {

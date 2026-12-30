@@ -39,6 +39,7 @@ interface Servico {
   duracao_min: number;
   tipo_preco: string;
   preco_centavos: number | null;
+  vagas_por_horario: number | null; // null = um cliente por vez com cada profissional
 }
 
 const MAX_HORARIOS_POR_DIA = 8;
@@ -52,7 +53,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
   async function carregarServico(servicoId: string): Promise<Servico | null> {
     const { data } = await sb
       .from("servicos")
-      .select("id, nome, duracao_min, tipo_preco, preco_centavos")
+      .select("id, nome, duracao_min, tipo_preco, preco_centavos, vagas_por_horario")
       .eq("empresa_id", empresa)
       .eq("id", servicoId)
       .eq("ativo", true)
@@ -77,6 +78,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
 
   /** Horários livres por profissional e por dia. ignorarAgendamento: o próprio agendamento numa remarcação. */
   async function horariosLivres(
+    servico: Servico,
     profissionais: ProfissionalDoServico[],
     datas: string[],
     ignorarAgendamento?: string,
@@ -85,11 +87,11 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
     const ids = profissionais.map((p) => p.id);
     const faixa = periodoTexto(inicio, fim);
 
-    const [expedientes, agendamentos, bloqueios] = await Promise.all([
+    const [expedientes, agendamentos, bloqueios, mesmoServico] = await Promise.all([
       sb.from("horarios_trabalho").select("profissional_id, dia_semana, inicio, fim").eq("empresa_id", empresa).in("profissional_id", ids),
       sb
         .from("agendamentos")
-        .select("id, profissional_id, periodo")
+        .select("id, profissional_id, servico_id, periodo")
         .eq("empresa_id", empresa)
         .eq("status", "confirmado")
         .in("profissional_id", ids)
@@ -100,8 +102,18 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
         .eq("empresa_id", empresa)
         .in("area", areasQueFecham("agenda"))
         .overlaps("periodo", faixa),
+      // Serviço com vagas: o limite soma todos os profissionais, inclusive os que não estão nesta consulta.
+      servico.vagas_por_horario
+        ? sb
+            .from("agendamentos")
+            .select("id, periodo")
+            .eq("empresa_id", empresa)
+            .eq("status", "confirmado")
+            .eq("servico_id", servico.id)
+            .overlaps("periodo", faixa)
+        : { data: [], error: null },
     ]);
-    for (const r of [expedientes, agendamentos, bloqueios]) if (r.error) throw r.error;
+    for (const r of [expedientes, agendamentos, bloqueios, mesmoServico]) if (r.error) throw r.error;
 
     // Eventos marcados à mão no Google (se a empresa conectou a agenda).
     const ocupadosGoogle = new Map<string, Ocupado[]>();
@@ -121,6 +133,13 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
       console.error("[agenda] Google indisponível; usando só o banco", erro);
     }
 
+    const vagas = servico.vagas_por_horario
+      ? {
+          limite: servico.vagas_por_horario,
+          marcados: (mesmoServico.data ?? []).filter((a) => a.id !== ignorarAgendamento).map((a) => lerPeriodo(a.periodo)),
+        }
+      : undefined;
+
     const agora = new Date();
     const resultado = new Map<string, Map<string, Date[]>>();
     for (const p of profissionais) {
@@ -130,6 +149,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
       const ocupados: Ocupado[] = [
         ...(agendamentos.data ?? [])
           .filter((a) => a.profissional_id === p.id && a.id !== ignorarAgendamento)
+          .filter((a) => !vagas || a.servico_id !== servico.id) // o mesmo serviço conta nas vagas
           .map((a) => lerPeriodo(a.periodo)),
         ...(bloqueios.data ?? [])
           .filter((b) => !b.profissional_id || b.profissional_id === p.id)
@@ -147,6 +167,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
             intervaloMin: ctx.config.intervaloSlotsMin,
             expediente,
             ocupados,
+            vagas,
             agora,
             antecedenciaMinHoras: ctx.config.antecedenciaMinHoras,
           }),
@@ -162,9 +183,9 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
     return DateTime.fromJSDate(data) <= limite;
   }
 
-  async function estaLivre(p: ProfissionalDoServico, inicio: Date, ignorarAgendamento?: string): Promise<boolean> {
+  async function estaLivre(servico: Servico, p: ProfissionalDoServico, inicio: Date, ignorarAgendamento?: string): Promise<boolean> {
     const data = DateTime.fromJSDate(inicio, { zone: ctx.fuso }).toISODate()!;
-    const livres = (await horariosLivres([p], [data], ignorarAgendamento)).get(p.id)?.get(data) ?? [];
+    const livres = (await horariosLivres(servico, [p], [data], ignorarAgendamento)).get(p.id)?.get(data) ?? [];
     return livres.some((d) => d.getTime() === inicio.getTime());
   }
 
@@ -253,7 +274,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
       );
       if (datas.length === 0) return { ok: false, erro: `Só agendamos até ${ctx.config.janelaDias} dias à frente.` };
 
-      const livres = await horariosLivres(profissionais, datas);
+      const livres = await horariosLivres(servico, profissionais, datas);
       return {
         ok: true,
         servico: { id: servico.id, nome: servico.nome, preco: formatarPreco(servico.tipo_preco, servico.preco_centavos) },
@@ -293,7 +314,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
 
       // Reconsulta a agenda imediatamente antes de reservar.
       for (const p of candidatos) {
-        if (!(await estaLivre(p, quando))) continue;
+        if (!(await estaLivre(servico, p, quando))) continue;
         const fim = new Date(quando.getTime() + p.duracao_min * 60_000);
         const resumo = {
           servico: servico.nome,
@@ -341,7 +362,15 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
             `📅 *Novo agendamento*\n${nomeCliente(nome_cliente)} (+${ctx.clienteTelefone})\n${resumo.servico} com ${resumo.profissional}\n${resumo.quando}${linhaPagamento}`,
           );
         }
-        return { ok: true, agendamento: { id: r.agendamento!.id, ...resumo } };
+        // Mesmo cliente, mesmo horário: não gastou outra vaga. Sem este aviso a IA diria que marcou dois.
+        const repetido =
+          r.resultado === "existente" && servico.vagas_por_horario
+            ? {
+                aviso:
+                  "Este agendamento já existia: nenhuma vaga nova foi reservada. Se o cliente quer mais de uma vaga no mesmo horário, use chamar_atendente.",
+              }
+            : {};
+        return { ok: true, agendamento: { id: r.agendamento!.id, ...resumo }, ...repetido };
       }
       return { ok: false, erro: "Esse horário acabou de ficar indisponível. Consulte a disponibilidade de novo e ofereça outras opções." };
     },
@@ -393,7 +422,7 @@ export function operacoesDaConversa(ctx: ContextoConversa, sb: SupabaseClient = 
       if (!servico) return { ok: false, erro: "Serviço não está mais ativo; chame um atendente." };
       const [p] = await profissionaisDoServico(servico, profissional_id ?? atual.profissional_id);
       if (!p) return { ok: false, erro: "Esse profissional não faz esse serviço." };
-      if (!(await estaLivre(p, quando, atual.id))) return { ok: false, erro: "Horário indisponível. Consulte a disponibilidade." };
+      if (!(await estaLivre(servico, p, quando, atual.id))) return { ok: false, erro: "Horário indisponível. Consulte a disponibilidade." };
 
       const antes = formatarDataHora(lerPeriodo(atual.periodo as string).inicio, ctx.fuso);
       const resumo = { servico: servico.nome, profissional: p.nome, quando: formatarDataHora(quando, ctx.fuso), antes };

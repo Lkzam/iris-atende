@@ -12,7 +12,7 @@ export default async function NovoAgendamento() {
   const s = await exigirTela("/painel/agenda");
   const sb = await supabaseUsuario();
   const [{ data: servicos }, { data: profissionais }, { data: vinculos }, { data: empresa }] = await Promise.all([
-    sb.from("servicos").select("id, nome, duracao_min").eq("empresa_id", s.empresaId).eq("ativo", true).order("nome"),
+    sb.from("servicos").select("id, nome, duracao_min, vagas_por_horario").eq("empresa_id", s.empresaId).eq("ativo", true).order("nome"),
     sb.from("profissionais").select("id, nome").eq("empresa_id", s.empresaId).eq("ativo", true).order("nome"),
     sb.from("profissional_servicos").select("profissional_id, servico_id").eq("empresa_id", s.empresaId),
     sb.from("empresas").select("fuso").eq("id", s.empresaId).single(),

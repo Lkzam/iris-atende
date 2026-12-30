@@ -7,13 +7,13 @@ import { MAXIMO_VEZES, REPETICOES, type Repeticao } from "@/lib/agenda/manual";
 const TEXTO: Record<ResultadoOcorrencia["situacao"], { selo: string; texto: string }> = {
   criado: { selo: "ok", texto: "Agendado" },
   ja_criado: { selo: "", texto: "Já estava agendado" },
-  ocupado: { selo: "erro", texto: "Horário ocupado" },
+  ocupado: { selo: "erro", texto: "Horário ocupado ou sem vaga" },
   passou: { selo: "alerta", texto: "Data já passou" },
   erro: { selo: "erro", texto: "Não deu" },
 };
 
 export function FormNovoAgendamento(p: {
-  servicos: { id: string; nome: string; duracao_min: number }[];
+  servicos: { id: string; nome: string; duracao_min: number; vagas_por_horario: number | null }[];
   profissionais: { id: string; nome: string }[];
   vinculos: [string, string][];
   hoje: string;
@@ -64,7 +64,7 @@ export function FormNovoAgendamento(p: {
           <select id="servico" name="servico" value={servico} onChange={(e) => setServico(e.target.value)} required>
             {p.servicos.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.nome} ({s.duracao_min} min)
+                {s.nome} ({s.duracao_min} min{s.vagas_por_horario ? `, até ${s.vagas_por_horario} no mesmo horário` : ""})
               </option>
             ))}
           </select>

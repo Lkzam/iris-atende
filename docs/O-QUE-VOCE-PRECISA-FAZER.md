@@ -60,6 +60,11 @@ Passo a passo no README, seção "Google Agenda". Sem ele, a agenda funciona pel
 5. (Recomendado) **Authentication → Emails → Templates → Reset password**: troque o link por
    `{{ .SiteURL }}/auth/redefinir?token_hash={{ .TokenHash }}&type=recovery` (funciona mesmo se abrir o e-mail no celular).
 
+## 6d. Vários clientes no mesmo horário (lava-jato, aula em grupo)
+1. Rode `supabase/migrations/20261230000018_vagas_por_servico.sql` no SQL Editor **antes** de publicar o código novo
+   (sem a coluna, a IA e o Novo agendamento não encontram os serviços).
+2. Em **Serviços e preços**, marque "Aceita mais de um cliente no mesmo horário" e diga até quantos.
+
 ## 7. Primeiro teste de ponta a ponta (≈ 15 min)
 1. Abra o app → **Criar conta** → confirme o e-mail → cadastre a empresa (nicho salão).
 2. **Testar a IA**: mande "oi", "quanto é o corte?", "tem horário amanhã à tarde?", "pode marcar às 15h, sou a Maria".

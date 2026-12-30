@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatarHorario, horariosLivresNoDia, localParaData } from "@/lib/agenda/disponibilidade";
+import { formatarHorario, horariosLivresNoDia, localParaData, picoNoPeriodo } from "@/lib/agenda/disponibilidade";
 
 const FUSO = "America/Sao_Paulo";
 // 2027-01-11 é uma segunda-feira.
@@ -40,5 +40,27 @@ describe("horários livres", () => {
       { diaSemana: 1, inicio: "14:00", fim: "15:30" },
     ];
     expect(horas(horariosLivresNoDia({ ...base, expediente }))).toEqual(["09:00", "14:00", "14:30"]);
+  });
+});
+
+describe("serviço com vagas no mesmo horário", () => {
+  const de = (a: string, b: string) => ({ inicio: localParaData(`2027-01-11T${a}`, FUSO)!, fim: localParaData(`2027-01-11T${b}`, FUSO)! });
+
+  it("o horário só some quando enche", () => {
+    const um = [de("10:00", "11:00")];
+    expect(horas(horariosLivresNoDia({ ...base, vagas: { limite: 2, marcados: um } }))).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00"]);
+    expect(horas(horariosLivresNoDia({ ...base, vagas: { limite: 2, marcados: [...um, ...um] } }))).toEqual(["09:00", "11:00"]);
+  });
+
+  it("bloqueio ou outro serviço fecha o horário mesmo com vaga", () => {
+    const p = { ...base, ocupados: [de("10:00", "11:00")], vagas: { limite: 5, marcados: [] } };
+    expect(horas(horariosLivresNoDia(p))).toEqual(["09:00", "11:00"]);
+  });
+
+  it("conta o pico: dois seguidos não são dois ao mesmo tempo", () => {
+    const { inicio, fim } = de("10:00", "11:00");
+    expect(picoNoPeriodo(inicio, fim, [de("10:00", "10:30"), de("10:30", "11:00")])).toBe(1);
+    expect(picoNoPeriodo(inicio, fim, [de("09:30", "10:31"), de("10:30", "11:30")])).toBe(2);
+    expect(picoNoPeriodo(inicio, fim, [de("09:00", "10:00"), de("11:00", "12:00")])).toBe(0);
   });
 });

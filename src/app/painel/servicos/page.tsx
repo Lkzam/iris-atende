@@ -4,6 +4,8 @@ import { z } from "zod";
 import { exigirTela, supabaseUsuario } from "@/lib/supabase/servidor";
 import { formatarPreco } from "@/lib/atendimento/formatos";
 import { BotaoExcluir } from "./BotaoExcluir";
+import { CampoVagas } from "./CampoVagas";
+import { lerVagas, textoVagas } from "@/lib/agenda/vagas";
 
 const esquema = z.object({
   nome: z.string().trim().min(1).max(120),
@@ -28,7 +30,7 @@ async function adicionar(form: FormData) {
   const sb = await supabaseUsuario();
   const { data: servico, error } = await sb
     .from("servicos")
-    .insert({ empresa_id: s.empresaId, nome: d.nome, descricao: d.descricao || null, duracao_min: d.duracao_min, tipo_preco: d.tipo_preco, preco_centavos })
+    .insert({ empresa_id: s.empresaId, nome: d.nome, descricao: d.descricao || null, duracao_min: d.duracao_min, tipo_preco: d.tipo_preco, preco_centavos, vagas_por_horario: lerVagas(form) })
     .select("id")
     .single();
   if (error) throw error;
@@ -40,6 +42,21 @@ async function adicionar(form: FormData) {
       .insert(profs.map((p) => ({ empresa_id: s.empresaId, profissional_id: p.id, servico_id: servico.id })));
   }
   revalidatePath("/painel/servicos");
+}
+
+/** Muda quantos clientes cabem no mesmo horário. Vale para os próximos agendamentos; os já marcados ficam. */
+async function salvarVagas(form: FormData) {
+  "use server";
+  const s = await exigirTela("/painel/servicos");
+  const sb = await supabaseUsuario();
+  const { error } = await sb
+    .from("servicos")
+    .update({ vagas_por_horario: lerVagas(form) })
+    .eq("empresa_id", s.empresaId)
+    .eq("id", String(form.get("id")));
+  if (error) throw error;
+  revalidatePath("/painel/servicos");
+  redirect("/painel/servicos?aviso=vagas");
 }
 
 async function alternarAtivo(form: FormData) {
@@ -75,6 +92,7 @@ async function excluir(form: FormData) {
 }
 
 const AVISOS: Record<string, { classe: string; texto: string }> = {
+  vagas: { classe: "ok", texto: "Limite por horário salvo. Vale para os próximos agendamentos." },
   excluido: { classe: "ok", texto: "Serviço excluído." },
   em_uso: {
     classe: "",
@@ -108,6 +126,7 @@ export default async function Servicos({ searchParams }: { searchParams: Promise
                 <th>Serviço</th>
                 <th>Duração</th>
                 <th>Preço</th>
+                <th>No mesmo horário</th>
                 <th></th>
               </tr>
             </thead>
@@ -120,6 +139,19 @@ export default async function Servicos({ searchParams }: { searchParams: Promise
                   </td>
                   <td>{sv.duracao_min} min</td>
                   <td>{formatarPreco(sv.tipo_preco, sv.preco_centavos)}</td>
+                  <td data-rotulo="No mesmo horário">
+                    {textoVagas(sv.vagas_por_horario)}
+                    <details className="mudar-acesso">
+                      <summary>Mudar</summary>
+                      <form action={salvarVagas}>
+                        <input type="hidden" name="id" value={sv.id} />
+                        <CampoVagas id={sv.id} atual={sv.vagas_por_horario} />
+                        <button className="secundario" type="submit">
+                          Salvar
+                        </button>
+                      </form>
+                    </details>
+                  </td>
                   <td className="acoes-celula">
                     <div className="acoes">
                       <form action={alternarAtivo}>
@@ -200,6 +232,7 @@ export default async function Servicos({ searchParams }: { searchParams: Promise
           </div>
           <label htmlFor="descricao">Descrição (opcional)</label>
           <input id="descricao" name="descricao" />
+          <CampoVagas id="novo" />
           <div style={{ marginTop: 14 }}>
             <button type="submit">Adicionar</button>
           </div>

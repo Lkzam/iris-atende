@@ -52,6 +52,12 @@ describe("tela da equipe", () => {
     expect(dia.restantes).toBe(2);
   });
 
+  it("vários ao mesmo tempo: mostra quantos e até quando", () => {
+    const junto = { ...base.agendamentos[0], id: "a5", inicio: sp("09:15"), fim: sp("10:15") };
+    const dia = montarDiaDaEquipe({ ...base, agendamentos: [...base.agendamentos, junto], agora: sp("09:30") });
+    expect(dia.colunas[0].situacao).toEqual({ tipo: "atendendo", texto: "Atendendo 2 clientes até 10:15" });
+  });
+
   it("diz quando o próximo começa e quem está de folga (folga vai para o fim)", () => {
     const dia = montarDiaDaEquipe({ ...base, agora: sp("10:05") });
     expect(dia.colunas.map((c) => c.id)).toEqual(["ana", "bia"]);

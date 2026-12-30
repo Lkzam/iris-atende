@@ -108,6 +108,10 @@ Responder sempre em pt-BR. Visão geral e setup no `README.md`.
   de outra agenda, com repetição (semanal/quinzenal/4 semanas, até 26 vezes). Cada ocorrência = `criar_agendamento` com
   `origem 'painel'`, sem conversa; chave = lote do formulário + horário (reenviar não duplica); ocupado fica de fora e é listado.
   Cliente achado pelo telefone com e sem o 9. Não avisa a empresa no WhatsApp; lembrete e Google funcionam normalmente.
+- **Vagas por serviço** (migração 0018, `servicos.vagas_por_horario`): null = um cliente por vez com cada profissional; 2 a 100 = até N no
+  mesmo horário, **somando todos os profissionais** (lava-jato: até 5 carros). Trava no gatilho `agendamento_confere_vagas` (bloqueia o serviço,
+  conta o pico, erro `exclusion_violation` = 'conflito'); `picoNoPeriodo` em `disponibilidade.ts` faz a mesma conta para oferecer horários.
+  O mesmo profissional nunca faz dois serviços diferentes ao mesmo tempo. Baixar o limite não mexe nos já marcados.
 - **Vídeo de treinamento na Ajuda** (`src/lib/treinamento.ts`): YouTube não listado, só o código do vídeo na constante (vazio = some da tela);
   nada do YouTube carrega antes do clique. CSP libera só `frame-src youtube-nocookie.com`. Trocou o vídeo? Confira os tempos dos capítulos.
 - Segurança: ver `docs/SEGURANCA.md`. Passos manuais de implantação: `docs/O-QUE-VOCE-PRECISA-FAZER.md`.
